@@ -3,7 +3,7 @@ import {
   runSummary as summary,
 } from '@testdog/server/runs/mappers';
 import { emptyRunCounts, type WorkspaceStats } from '@testdog/contracts/workspace/types';
-import { ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { and, desc, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
 import { testCases, testRuns } from '@testdog/server/db/schema';
@@ -22,7 +22,7 @@ function validateStatus(status: string, tests = false) {
     throw new WorkspaceError('状态筛选参数无效。');
 }
 
-export async function listRunPage({ limit, q, status, cursor }: PageQuery, userId: UserScope) {
+export async function listRunPage({ limit, q, status, cursor }: PageQuery, userId: WorkspaceId) {
   validateStatus(status);
   const rows = await db
     .select(summaryColumns)
@@ -52,7 +52,7 @@ export async function listRunPage({ limit, q, status, cursor }: PageQuery, userI
 
 export async function listTestPage(
   { limit, q, status, cursor }: PageQuery,
-  userId: UserScope,
+  userId: WorkspaceId,
   folderId?: string | null,
 ) {
   const rows = await db
@@ -93,7 +93,7 @@ export async function listTestPage(
   };
 }
 
-export async function workspaceStats(userId: UserScope): Promise<WorkspaceStats> {
+export async function workspaceStats(userId: WorkspaceId): Promise<WorkspaceStats> {
   return db.transaction(
     async (tx) => {
       const [tests, runs] = await Promise.all([

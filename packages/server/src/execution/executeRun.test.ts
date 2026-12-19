@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   client: undefined as import('@electric-sql/pglite').PGlite | undefined,
 }));
 
-vi.mock('@testdog/engine/llm/deepseek', () => ({
+vi.mock('@testdog/ai/llm/deepseek', () => ({
   deepseekClient: { generate: mocks.generate },
 }));
 vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => null }));

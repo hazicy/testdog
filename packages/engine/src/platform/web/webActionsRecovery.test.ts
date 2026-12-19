@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Page } from 'playwright';
 import { executeWebAction } from '@testdog/engine/platform/web/webActions';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 
 const { click } = vi.hoisted(() => ({ click: vi.fn() }));
 

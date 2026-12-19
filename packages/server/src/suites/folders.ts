@@ -1,20 +1,20 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
 import { testCases, testSuites } from '@testdog/server/db/schema';
-import { ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 import { validId } from '@testdog/server/http/api';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // Serialize hierarchy changes and batch snapshots within one workspace.
-export async function lockTree(tx: Tx, scope: UserScope) {
+export async function lockTree(tx: Tx, scope: WorkspaceId) {
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${'testdog:suites:' + (scope ?? 'legacy')}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${'testdog:suites:' + scope}, 0))`,
   );
 }
 
-export async function caseFolderValues(tx: Tx, folderId: string | null, scope: UserScope) {
+export async function caseFolderValues(tx: Tx, folderId: string | null, scope: WorkspaceId) {
   if (!folderId) return { folderId: null, folderPosition: 0 };
   validId(folderId);
   const [folder] = await tx
@@ -31,11 +31,11 @@ export async function caseFolderValues(tx: Tx, folderId: string | null, scope: U
   return { folderId, folderPosition: last.position + 1 };
 }
 
-export async function moveTest(id: string, folderId: string | null, scope: UserScope) {
+export async function moveTest(id: string, folderId: string | null, scope: WorkspaceId) {
   return moveTests([id], folderId, scope);
 }
 
-export async function moveTests(testIds: string[], folderId: string | null, scope: UserScope) {
+export async function moveTests(testIds: string[], folderId: string | null, scope: WorkspaceId) {
   const ids = [...new Set(testIds)].sort();
 
   if (!ids.length) throw new WorkspaceError('请选择要移动的用例。');
@@ -63,7 +63,7 @@ export async function moveTests(testIds: string[], folderId: string | null, scop
   });
 }
 
-export async function folderFor(id: string, scope: UserScope, tx: Tx, lock?: 'update' | 'share') {
+export async function folderFor(id: string, scope: WorkspaceId, tx: Tx, lock?: 'update' | 'share') {
   validId(id);
   const query = tx
     .select()

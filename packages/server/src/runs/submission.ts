@@ -1,8 +1,8 @@
 import {
   ownershipValues,
-  assertUserScope,
+  assertWorkspaceId,
   ownedBy,
-  type UserScope,
+  type WorkspaceId,
 } from '@testdog/server/shared/ownership';
 import {
   resolvePlanPlugins,
@@ -34,7 +34,7 @@ function parseRunRequest(raw: unknown) {
   return parsed.data;
 }
 
-export async function submitRun(request: Request, raw: unknown, userId: UserScope) {
+export async function submitRun(request: Request, raw: unknown, userId: WorkspaceId) {
   const input = parseRunRequest(raw);
 
   return submitOnce(
@@ -48,9 +48,9 @@ export async function submitRun(request: Request, raw: unknown, userId: UserScop
 export async function createRun(
   request: RunRequest & RunOptions,
   transaction: Tx | undefined,
-  userId: UserScope,
+  userId: WorkspaceId,
 ) {
-  assertUserScope(userId);
+  assertWorkspaceId(userId);
   const { batchId, ...raw } = request;
 
   return persistRun(parseRunRequest(raw), { batchId }, transaction, userId);
@@ -60,7 +60,7 @@ async function persistRun(
   input: z.output<typeof runRequestSchema>,
   { batchId }: RunOptions,
   transaction: Tx | undefined,
-  userId: UserScope,
+  userId: WorkspaceId,
 ) {
   const persist = async (tx: Tx) => {
     let snapshot: {
@@ -201,9 +201,9 @@ export async function createCaseRuns(
   tests: Pick<typeof testCases.$inferSelect, 'id' | 'target' | 'name' | 'goal' | 'plan'>[],
   batchId: string,
   tx: Tx,
-  userId: UserScope,
+  userId: WorkspaceId,
 ) {
-  assertUserScope(userId);
+  assertWorkspaceId(userId);
   const plans = await resolvePlansPlugins(
     tests.flatMap((test) => (test.plan ? [test.plan] : [])),
     userId,

@@ -1,6 +1,6 @@
 // Public table exports for application code and Drizzle; schema modules import each other directly.
 export { authUsers, authSessions, authAccounts, authVerifications } from './schema/auth';
-export { teams, teamMembers, teamInvitations } from './schema/teams';
+export { workspaces, workspaceMembers, workspaceInvitations } from './schema/workspaces';
 export { testCases } from './schema/test-cases';
 export { testSuites, suiteRuns } from './schema/suites';
 export {

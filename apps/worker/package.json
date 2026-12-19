@@ -14,6 +14,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "catalog:",
     "@playwright/test": "catalog:",
+    "@testdog/ai": "workspace:*",
     "@testdog/engine": "workspace:*",
     "@testdog/contracts": "workspace:*",
     "@testdog/server": "workspace:*",

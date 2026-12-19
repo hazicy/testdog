@@ -20,7 +20,7 @@ const target: WebTarget = {
   schemaVersion: 1,
   platform: 'web',
   browser: 'chromium',
-  deviceProfile: 'legacy-desktop',
+  deviceProfile: 'desktop',
   url: 'https://example.com',
 };
 

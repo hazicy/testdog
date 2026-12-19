@@ -83,11 +83,5 @@ export type RunnerOptions = {
   report?: (message: string) => Promise<void>;
 };
 
-export interface Evaluator {
-  evaluate(input: {
-    subject: Record<string, unknown>;
-    observation: Observation;
-    name: string;
-    signal: AbortSignal;
-  }): Promise<CheckResult>;
-}
+import type { Evaluator } from '@testdog/ai/evaluator';
+export type { Evaluator };

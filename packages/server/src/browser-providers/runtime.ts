@@ -24,10 +24,10 @@ export async function openRunBrowser(
 
 export async function testBrowserProvider(
   provider: string,
-  userId: string | null,
+  workspaceId: string,
   signal: AbortSignal,
 ) {
-  const { definition, config } = await savedBrowserProvider(provider, userId);
+  const { definition, config } = await savedBrowserProvider(provider, workspaceId);
   const browser = definition.adapter.supportedBrowsers[0];
 
   if (!browser) throw new WorkspaceError('浏览器服务没有支持的浏览器。');
@@ -43,7 +43,7 @@ export async function testBrowserProvider(
         schemaVersion: 1,
         platform: 'web',
         browser,
-        deviceProfile: 'legacy-desktop',
+        deviceProfile: 'desktop',
         url: 'https://example.com',
       },
       config,

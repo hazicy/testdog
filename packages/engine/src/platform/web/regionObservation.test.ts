@@ -10,7 +10,7 @@ import type { ObservationRequest } from '@testdog/engine/platform/contracts';
 import { PlaywrightSession } from '@testdog/engine/platform/web/playwrightSession';
 import { WebActionPlanner } from '@testdog/engine/platform/web/webPlanner';
 import { PlanRunner } from '@testdog/engine/planRunner';
-import type { ModelClient } from '@testdog/engine/llm/contracts';
+import type { ModelClient } from '@testdog/ai/llm/contracts';
 
 let browser: Browser;
 let page: Page;

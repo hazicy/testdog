@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "catalog:",
+    "@testdog/ai": "workspace:*",
     "@testdog/engine": "workspace:*",
     "@testdog/contracts": "workspace:*",
     "agent-device": "catalog:",

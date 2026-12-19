@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ActionPlanner } from '@testdog/engine/platform/contracts';
 import { WebActionPlanner } from '@testdog/engine/platform/web/webPlanner';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 
 const { generate } = vi.hoisted(() => ({ generate: vi.fn() }));
 

@@ -10,15 +10,15 @@ import {
   automationRunEvents,
 } from '@testdog/server/db/schema';
 import type { TestRun, ExecutionStep, RunArtifact } from '@testdog/contracts/runs/types';
-import { assertUserScope, ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { assertWorkspaceId, ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 import { runWrite } from '@testdog/server/scheduling/lease';
 import { storeArtifactFile } from '@testdog/server/runs/artifactStorage';
 import { matchesEtag } from '@testdog/server/http/jsonResponse';
 import { runRecord, stepRecord, artifactRecord } from '@testdog/server/runs/mappers';
 
-export async function getRun(id: string, options: { userId: UserScope }): Promise<TestRun> {
-  assertUserScope(options?.userId);
+export async function getRun(id: string, options: { userId: WorkspaceId }): Promise<TestRun> {
+  assertWorkspaceId(options?.userId);
 
   return readRun(id, and(eq(testRuns.id, id), ownedBy(testRuns, options.userId))!);
 }
@@ -31,10 +31,10 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function getRunRepresentation(
   id: string,
-  userId: UserScope,
+  userId: WorkspaceId,
   condition: string | null,
 ) {
-  assertUserScope(userId);
+  assertWorkspaceId(userId);
   const filter = and(eq(testRuns.id, id), ownedBy(testRuns, userId))!;
 
   return db.transaction(
@@ -158,7 +158,7 @@ export async function insertArtifact(artifact: RunArtifact, path: string) {
   }
 }
 
-export async function getArtifact(runId: string, id: string, userId: UserScope) {
+export async function getArtifact(runId: string, id: string, userId: WorkspaceId) {
   await assertRunAccess(runId, userId);
 
   const [artifact] = await db
@@ -186,7 +186,7 @@ export async function appendBrowserLogs(
 }
 
 // User-facing reads always require an explicit authenticated scope.
-export async function assertRunAccess(id: string, userId: UserScope) {
+export async function assertRunAccess(id: string, userId: WorkspaceId) {
   const [run] = await db
     .select({ id: testRuns.id })
     .from(testRuns)

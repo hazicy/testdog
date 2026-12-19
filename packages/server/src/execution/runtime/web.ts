@@ -1,7 +1,7 @@
 import type { PlatformRuntime, RuntimeInput } from '@testdog/server/execution/runtime/types';
 import { RuntimeOpenError } from '@testdog/server/execution/runtime/types';
 import { modelClient } from '@testdog/server/infrastructure/model';
-import { SemanticEvaluator } from '@testdog/engine/evaluator';
+import { SemanticEvaluator } from '@testdog/ai/evaluator';
 import { openRunBrowser } from '@testdog/server/browser-providers/runtime';
 import type { BrowserConnection } from '@testdog/engine/platform/web/providers/contracts';
 import type { BrowserContext, BrowserContextOptions } from 'playwright';

@@ -1,8 +1,8 @@
 import {
   ownershipValues,
-  assertUserScope,
+  assertWorkspaceId,
   ownedBy,
-  type UserScope,
+  type WorkspaceId,
 } from '@testdog/server/shared/ownership';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
@@ -17,7 +17,7 @@ import { caseFolderValues, lockTree } from '@testdog/server/suites/folders';
 import { validId } from '@testdog/server/http/api';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 
-export async function getTest(id: string, userId: UserScope) {
+export async function getTest(id: string, userId: WorkspaceId) {
   const [test] = await db
     .select()
     .from(testCases)
@@ -28,8 +28,8 @@ export async function getTest(id: string, userId: UserScope) {
   return { ...test, url: targetUrl(test.target) };
 }
 
-export async function saveTest(raw: unknown, id: string | undefined, userId: UserScope) {
-  assertUserScope(userId);
+export async function saveTest(raw: unknown, id: string | undefined, userId: WorkspaceId) {
+  assertWorkspaceId(userId);
   const parsed = testSchema.safeParse(raw);
 
   if (!parsed.success) throw new WorkspaceError(testValidationMessage(parsed.error));
@@ -59,7 +59,7 @@ export async function saveTest(raw: unknown, id: string | undefined, userId: Use
   });
 }
 
-export async function deleteTest(id: string, userId: UserScope) {
+export async function deleteTest(id: string, userId: WorkspaceId) {
   const rows = await db
     .delete(testCases)
     .where(and(eq(testCases.id, id), ownedBy(testCases, userId)))
@@ -68,7 +68,7 @@ export async function deleteTest(id: string, userId: UserScope) {
   if (!rows.length) throw new WorkspaceError('用例不存在。', 404);
 }
 
-export async function renameTest(id: string, name: unknown, scope: UserScope) {
+export async function renameTest(id: string, name: unknown, scope: WorkspaceId) {
   validId(id);
   const parsed = testNameSchema.safeParse(name);
 

@@ -86,7 +86,7 @@ export function createLoginExample(content: LoginContent) {
       platform: 'web',
       url: `https://${content.url}`,
       browser: 'chromium',
-      deviceProfile: 'legacy-desktop',
+      deviceProfile: 'desktop',
     },
     events: [],
     plan,

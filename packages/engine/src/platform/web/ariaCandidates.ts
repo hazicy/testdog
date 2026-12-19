@@ -1,4 +1,20 @@
-import type { Candidate } from '@testdog/engine/domAgent/types';
+export type Candidate = {
+  id: string;
+  tag: string;
+  role: string;
+  name: string;
+  text: string;
+  context: string;
+  href: string;
+  inputType: string;
+  editable: boolean;
+  enabled: boolean;
+  inViewport: boolean;
+  frameUrl: string;
+};
+
+export const normalize = (value: string) =>
+  value.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 import type { AriaNode } from './observationView';
 
 const controls = new Set([

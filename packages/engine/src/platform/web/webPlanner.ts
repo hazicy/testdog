@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { ActionPlanner } from '@testdog/engine/platform/contracts';
 import type { PlatformAction, Observation } from '@testdog/contracts/execution/platform';
 import { StepSchema, WaitStepSchema, type Step } from '@testdog/contracts/execution/plan';
-import type { ModelClient } from '@testdog/engine/llm/contracts';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import type { ModelClient } from '@testdog/ai/llm/contracts';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 import {
   findAriaNode,
   observationView,

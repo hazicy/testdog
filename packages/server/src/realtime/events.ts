@@ -52,8 +52,7 @@ async function publishOutbox() {
         .select({
           id: realtimeOutbox.id,
           runId: realtimeOutbox.runId,
-          userId: realtimeOutbox.userId,
-          teamId: realtimeOutbox.teamId,
+          workspaceId: realtimeOutbox.workspaceId,
           summary: realtimeOutbox.summary,
           notificationReady: sql<boolean>`${realtimeOutbox.kind} = 'notification'`,
           taskReady: sql<boolean>`${realtimeOutbox.kind} = 'run' AND ${realtimeOutbox.data}->>'status' = 'queued'`,

@@ -3,7 +3,7 @@ import { modelClient } from './model';
 
 const { generate } = vi.hoisted(() => ({ generate: vi.fn() }));
 
-vi.mock('@testdog/engine/llm/deepseek', () => ({ deepseekClient: { generate } }));
+vi.mock('@testdog/ai/llm/deepseek', () => ({ deepseekClient: { generate } }));
 
 afterEach(() => {
   vi.unstubAllEnvs();

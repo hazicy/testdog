@@ -47,7 +47,7 @@ describe('mobile browser environments', () => {
   }
 
   for (const [browser, deviceProfile] of [
-    ['chromium', 'legacy-desktop'],
+    ['chromium', 'desktop'],
     ['chromium', 'Pixel 7'],
     ['webkit', 'iPhone 13'],
   ] as const) {
@@ -96,7 +96,7 @@ describe('mobile browser environments', () => {
         platform: 'web',
         url: 'https://example.com',
         browser: 'chromium',
-        deviceProfile: 'legacy-desktop',
+        deviceProfile: 'desktop',
       }).viewport,
     ).toEqual({
       width: 1280,

@@ -324,7 +324,7 @@ export function TestEditor({
           >
             <Icon
               icon={
-                platform === 'web' && webProfile === 'legacy-desktop' ? monitorIcon : smartphoneIcon
+                platform === 'web' && webProfile === 'desktop' ? monitorIcon : smartphoneIcon
               }
               width="16"
               aria-hidden="true"
@@ -332,7 +332,7 @@ export function TestEditor({
             <span>
               {platform === 'web' ? 'Web' : platform === 'ios' ? 'iOS' : 'Android'} ·{' '}
               {platform === 'web'
-                ? webProfile === 'legacy-desktop'
+                ? webProfile === 'desktop'
                   ? t('desktop')
                   : webProfile
                 : deviceProfileId || t('selectDevice')}

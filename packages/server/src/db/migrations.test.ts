@@ -166,7 +166,7 @@ it('backfills existing desktop recordings and terminates only unfinished legacy 
       status: 'passed',
       goal: 'Legacy goal',
       replayable: true,
-      targetSnapshot: { platform: 'web', deviceProfile: 'legacy-desktop', browser: 'chromium' },
+      targetSnapshot: { platform: 'web', deviceProfile: 'desktop', browser: 'chromium' },
     });
     const active = (
       await client.query<{

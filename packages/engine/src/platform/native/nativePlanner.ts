@@ -1,5 +1,5 @@
 import { z, type JSONType } from 'zod';
-import type { ModelClient } from '@testdog/engine/llm/contracts';
+import type { ModelClient } from '@testdog/ai/llm/contracts';
 import { NativeActionSchema, type PlatformAction } from '@testdog/contracts/execution/platform';
 import { type ActionPlanner } from '@testdog/engine/platform/contracts';
 

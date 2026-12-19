@@ -1,6 +1,6 @@
 import { normalizeReplaySteps } from '@testdog/contracts/runs/lib/replay';
-import { SemanticEvaluator } from '@testdog/engine/evaluator';
-import { deepseekClient } from '@testdog/engine/llm/deepseek';
+import { SemanticEvaluator } from '@testdog/ai/evaluator';
+import { deepseekClient } from '@testdog/ai/llm/deepseek';
 import { PlanRunner } from '@testdog/engine/planRunner';
 import type { RecordingOperation } from '@testdog/contracts/runs/types';
 import { execFile } from 'node:child_process';

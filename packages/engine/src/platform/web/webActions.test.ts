@@ -4,7 +4,7 @@ import { StepSchema, type Target } from '@testdog/contracts/execution/plan';
 import { executeWebAction } from '@testdog/engine/platform/web/webActions';
 import { locateWebElement } from '@testdog/engine/platform/web/webLocator';
 import { PlaywrightSession } from '@testdog/engine/platform/web/playwrightSession';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 
 const ActionSchema = StepSchema.options[0];
 

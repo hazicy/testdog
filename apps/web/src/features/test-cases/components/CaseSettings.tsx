@@ -76,7 +76,7 @@ export function CaseSettings({
                 onChange({ webProfile: value as CaseSettingsValue['webProfile'] })
               }
               items={[
-                { value: 'legacy-desktop', label: t('desktopChromium') },
+                { value: 'desktop', label: t('desktopChromium') },
                 { value: 'Pixel 7', label: 'Pixel 7 · Chromium' },
                 { value: 'iPhone 13', label: 'iPhone 13 · WebKit' },
               ]}

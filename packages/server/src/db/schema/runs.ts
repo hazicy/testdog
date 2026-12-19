@@ -23,15 +23,15 @@ import { sql } from 'drizzle-orm';
 import type { Plan, Assertion } from '@testdog/contracts/execution/plan';
 import type { BrowserLog, RecordingOperation } from '@testdog/contracts/runs/types';
 import type { ModelCallTrace } from '@testdog/contracts/runs/modelCalls';
-import { authUsers } from './auth';
-import { teams } from './teams';
+import { workspaces } from './workspaces';
 import { testCases } from './test-cases';
 
 export const testRuns = pgTable(
   'test_runs',
   {
-    userId: text().references(() => authUsers.id),
-    teamId: uuid().references(() => teams.id),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     id: uuid().primaryKey().defaultRandom(),
     testId: uuid().references(() => testCases.id, { onDelete: 'set null' }),
     recordingVersionId: uuid().references((): AnyPgColumn => recordingVersions.id, {
@@ -70,10 +70,8 @@ export const testRuns = pgTable(
     error: text(),
   },
   (table) => [
-    check('test_runs_ownership_check', sql`${table.userId} is null or ${table.teamId} is null`),
-    index('test_runs_team_started_idx').on(table.teamId, table.startedAt, table.id),
+    index('test_runs_workspace_started_idx').on(table.workspaceId, table.startedAt, table.id),
     index('test_runs_started_idx').on(table.startedAt, table.id),
-    index('test_runs_user_started_idx').on(table.userId, table.startedAt, table.id),
     index('test_runs_batch_idx').on(table.batchId),
     index('test_runs_source_idx').on(table.sourceRunId),
     index('test_runs_recording_version_idx').on(table.recordingVersionId),
@@ -241,22 +239,15 @@ export const submissionRequests = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     key: uuid().notNull(),
-    userId: text().references(() => authUsers.id),
-    teamId: uuid().references(() => teams.id),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     fingerprint: text().notNull(),
     response: jsonb().$type<Record<string, unknown>>(),
     createdAt: timestamp({ withTimezone: true, mode: 'string' }).notNull().defaultNow(),
   },
   (table) => [
-    check(
-      'submission_requests_ownership_check',
-      sql`${table.userId} is null or ${table.teamId} is null`,
-    ),
-    uniqueIndex('submission_requests_team_key_idx').on(table.teamId, table.key),
-    uniqueIndex('submission_requests_user_key_idx').on(table.userId, table.key),
-    uniqueIndex('submission_requests_legacy_key_idx')
-      .on(table.key)
-      .where(sql`${table.userId} is null and ${table.teamId} is null`),
+    uniqueIndex('submission_requests_workspace_key_idx').on(table.workspaceId, table.key),
   ],
 );
 

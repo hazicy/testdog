@@ -1,5 +1,5 @@
 import type { BrowserLogList } from '@testdog/contracts/runs/types';
-import type { UserScope } from '@testdog/server/shared/ownership';
+import type { WorkspaceId } from '@testdog/server/shared/ownership';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@testdog/server/db';
@@ -19,7 +19,7 @@ const querySchema = z.object({
 export async function listBrowserLogs(
   id: string,
   request: Request,
-  userId: UserScope,
+  userId: WorkspaceId,
 ): Promise<BrowserLogList> {
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
 

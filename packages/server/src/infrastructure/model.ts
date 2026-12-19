@@ -1,6 +1,6 @@
-import type { ModelClient } from '@testdog/engine/llm/contracts';
-import { deepseekClient } from '@testdog/engine/llm/deepseek';
-import { createJevModelClient } from '@testdog/engine/domAgent/clients';
+import type { ModelClient } from '@testdog/ai/llm/contracts';
+import { deepseekClient } from '@testdog/ai/llm/deepseek';
+import { createJevModelClient } from '@testdog/ai/llm/jev';
 
 export const modelClient: ModelClient = {
   generate(params) {

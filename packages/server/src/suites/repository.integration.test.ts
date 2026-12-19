@@ -542,7 +542,7 @@ test('enqueues a large suite with one case read and chunked inserts', async () =
     platform: 'web' as const,
     url: 'https://example.com',
     browser: 'chromium' as const,
-    deviceProfile: 'legacy-desktop' as const,
+    deviceProfile: 'desktop' as const,
   };
 
   await db.insert(testCases).values(

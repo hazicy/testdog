@@ -5,7 +5,7 @@ import { executeWebAction } from '@testdog/engine/platform/web/webActions';
 import { recordAction } from '@testdog/engine/platform/web/recordingLocator';
 import { Observer } from '@testdog/engine/platform/web/observer';
 import { findAriaNode, type AriaNode } from '@testdog/engine/platform/web/observationView';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 import { PlaywrightSession } from '@testdog/engine/platform/web/playwrightSession';
 
 let browser: Browser;

@@ -5,9 +5,9 @@ import { activeRunStatuses, isActiveRun, type TestRun } from '@testdog/contracts
 import { createIssuesForFailedRun } from '@testdog/server/issues/repository';
 import { runWrite } from '@testdog/server/scheduling/lease';
 import { WorkspaceError } from '@testdog/server/shared/errors';
-import { ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 
-export async function requestCancellation(id: string, userId: UserScope) {
+export async function requestCancellation(id: string, userId: WorkspaceId) {
   await db.transaction(async (tx) => {
     const [run] = await tx
       .select()

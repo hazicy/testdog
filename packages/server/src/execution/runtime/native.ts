@@ -1,7 +1,7 @@
 import type { PlatformRuntime, RuntimeInput } from '@testdog/server/execution/runtime/types';
 import { RuntimeOpenError } from '@testdog/server/execution/runtime/types';
 import { modelClient } from '@testdog/server/infrastructure/model';
-import { SemanticEvaluator } from '@testdog/engine/evaluator';
+import { SemanticEvaluator } from '@testdog/ai/evaluator';
 import { AgentDeviceSession } from '@testdog/engine/platform/native/agentDeviceSession';
 import { NativeActionPlanner } from '@testdog/engine/platform/native/nativePlanner';
 import { DeviceRecorder } from '@testdog/server/execution/recording/deviceRecorder';

@@ -5,7 +5,7 @@ import type { Observation, SessionEvent } from '@testdog/contracts/execution/pla
 import type { ExecutionStep } from '@testdog/contracts/runs/types';
 import { PlanRunner } from '@testdog/engine/planRunner';
 
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 
 const evaluator = { evaluate: vi.fn(async () => ({ passed: true, evidence: 'Verified' })) };
 

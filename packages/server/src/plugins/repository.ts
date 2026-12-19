@@ -1,4 +1,4 @@
-import { ownershipValues, ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { ownershipValues, ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@testdog/server/db';
@@ -15,7 +15,7 @@ import type { Plan, PlanNode } from '@testdog/contracts/execution/plan';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const pluginId = 'volcengine-abtest';
 
-export async function readPluginSettings(userId: UserScope, tx: Tx | typeof db = db) {
+export async function readPluginSettings(userId: WorkspaceId, tx: Tx | typeof db = db) {
   const [row] = await tx
     .select()
     .from(pluginSettings)
@@ -32,7 +32,7 @@ export async function readPluginSettings(userId: UserScope, tx: Tx | typeof db =
   };
 }
 
-export async function savePluginSettings(id: string, raw: unknown, userId: UserScope) {
+export async function savePluginSettings(id: string, raw: unknown, userId: WorkspaceId) {
   if (id !== pluginId) throw new WorkspaceError('插件不存在', 404);
   const parsed = z
     .strictObject({ version: z.number().int().nonnegative(), config: VolcengineSettingsSchema })
@@ -80,7 +80,7 @@ export async function savePluginSettings(id: string, raw: unknown, userId: UserS
 
 export async function resolvePluginInvocations(
   invocations: PluginInvocation[],
-  userId: UserScope,
+  userId: WorkspaceId,
   tx: Tx | typeof db,
 ) {
   if (!invocations.length) return [];
@@ -100,7 +100,7 @@ export async function resolvePluginInvocations(
 
 export async function resolvePlanPlugins(
   plan: Plan,
-  userId: UserScope,
+  userId: WorkspaceId,
   tx: Tx | typeof db,
 ): Promise<Plan> {
   return (await resolvePlansPlugins([plan], userId, tx))[0];
@@ -108,7 +108,7 @@ export async function resolvePlanPlugins(
 
 export async function resolvePlansPlugins(
   plans: Plan[],
-  userId: UserScope,
+  userId: WorkspaceId,
   tx: Tx | typeof db,
 ): Promise<Plan[]> {
   const groups = plans.map((plan) =>

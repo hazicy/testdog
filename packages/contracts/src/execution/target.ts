@@ -12,7 +12,7 @@ export const WebTargetSchema = z
     platform: z.literal('web'),
     url: z.union([HttpUrlSchema, z.literal('')]).default(''),
     browser: z.enum(['chromium', 'webkit']).default('chromium'),
-    deviceProfile: z.enum(['Pixel 7', 'iPhone 13', 'legacy-desktop']).default('legacy-desktop'),
+    deviceProfile: z.enum(['Pixel 7', 'iPhone 13', 'desktop']).default('desktop'),
     userAgent: z
       .string()
       .trim()

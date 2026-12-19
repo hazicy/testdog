@@ -54,7 +54,7 @@ describe('execution API with PostgreSQL persistence', () => {
         platform: 'web',
         url: 'https://example.com/draft',
         browser: 'chromium',
-        deviceProfile: 'legacy-desktop',
+        deviceProfile: 'desktop',
       },
       plan: {
         rootId: 'check',

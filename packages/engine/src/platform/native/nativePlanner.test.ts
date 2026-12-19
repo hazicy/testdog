@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { ModelClient } from '@testdog/engine/llm/contracts';
+import type { ModelClient } from '@testdog/ai/llm/contracts';
 import type { ActionPlanner } from '@testdog/engine/platform/contracts';
 import { NativeActionPlanner } from '@testdog/engine/platform/native/nativePlanner';
 

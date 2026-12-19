@@ -2,13 +2,13 @@ import { and, inArray } from 'drizzle-orm';
 import { caseBatchRequestSchema } from '@testdog/contracts/test-cases/batchRuns';
 import { testCases, suiteRuns } from '@testdog/server/db/schema';
 import { submitOnce } from '@testdog/server/shared/idempotency';
-import { ownedBy, ownershipValues, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, ownershipValues, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 import { createCaseRuns } from '@testdog/server/runs/submission';
 import { lockTree } from '@testdog/server/suites/folders';
 import { testFilter } from './filter';
 
-export async function startCaseBatch(request: Request, raw: unknown, scope: UserScope) {
+export async function startCaseBatch(request: Request, raw: unknown, scope: WorkspaceId) {
   const parsed = caseBatchRequestSchema.safeParse(raw);
 
   if (!parsed.success) throw new WorkspaceError('批量执行参数无效。');

@@ -3,7 +3,7 @@ import type { SuiteTreeCase, SuiteTreeNode } from '@testdog/contracts/suites/typ
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
 import { testSuites, testCases, testRuns } from '@testdog/server/db/schema';
-import { ownedBy, ownershipValues, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, ownershipValues, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 import { validId } from '@testdog/server/http/api';
 import { pageCursor, searchPattern, type PageQuery } from '@testdog/server/shared/pagination';
@@ -13,7 +13,7 @@ import { lockTree, folderFor } from './folders';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function readTree(scope: UserScope, tx: Tx) {
+async function readTree(scope: WorkspaceId, tx: Tx) {
   const folders = await tx
     .select()
     .from(testSuites)
@@ -70,14 +70,14 @@ async function readTree(scope: UserScope, tx: Tx) {
   return { folders: [...nodes.values()], rootTests };
 }
 
-export async function getSuiteTree(scope: UserScope) {
+export async function getSuiteTree(scope: WorkspaceId) {
   return db.transaction((tx) => readTree(scope, tx), {
     isolationLevel: 'repeatable read',
     accessMode: 'read only',
   });
 }
 
-export async function listSuites({ limit, q, cursor }: PageQuery, scope: UserScope) {
+export async function listSuites({ limit, q, cursor }: PageQuery, scope: WorkspaceId) {
   const rows = await db
     .select({
       id: testSuites.id,
@@ -114,7 +114,7 @@ export async function listSuites({ limit, q, cursor }: PageQuery, scope: UserSco
   };
 }
 
-export async function getSuite(id: string, scope: UserScope) {
+export async function getSuite(id: string, scope: WorkspaceId) {
   return db.transaction(
     async (tx) => {
       const suite = await folderFor(id, scope, tx);
@@ -143,7 +143,7 @@ export async function getSuite(id: string, scope: UserScope) {
   );
 }
 
-export async function saveSuite(id: string | undefined, raw: unknown, scope: UserScope) {
+export async function saveSuite(id: string | undefined, raw: unknown, scope: WorkspaceId) {
   const parsed = (id ? suiteUpdateSchema : suiteInputSchema).safeParse(raw);
 
   if (!parsed.success)
@@ -220,7 +220,7 @@ export async function saveSuite(id: string | undefined, raw: unknown, scope: Use
   });
 }
 
-export async function deleteSuite(id: string, scope: UserScope) {
+export async function deleteSuite(id: string, scope: WorkspaceId) {
   validId(id);
   await db.transaction(async (tx) => {
     await lockTree(tx, scope);

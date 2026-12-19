@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
 import { realtimeOutbox, testRuns } from '@testdog/server/db/schema';
 import { assertRunAccess, getRun } from '@testdog/server/runs/repository';
-import { ownedBy, workspaceChannel, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, workspaceChannel, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { requireUserId } from '@/server/shared/auth';
 import { isActiveRun } from '@testdog/contracts/runs/types';
 import { readyRedis, redisClient } from '@testdog/server/infrastructure/redis';
@@ -14,7 +14,7 @@ import {
   subscribeRealtime,
 } from '@testdog/server/realtime/events';
 
-export async function workspaceVersion(userId: UserScope) {
+export async function workspaceVersion(userId: WorkspaceId) {
   const [row] = await db
     .select({ version: sql<string>`concat(count(*), ':', coalesce(sum(${realtimeOutbox.id}), 0))` })
     .from(realtimeOutbox)
@@ -23,7 +23,7 @@ export async function workspaceVersion(userId: UserScope) {
   return row.version;
 }
 
-export async function eventStream(request: Request, runId: string | undefined, userId: UserScope) {
+export async function eventStream(request: Request, runId: string | undefined, userId: WorkspaceId) {
   if (runId) await assertRunAccess(runId, userId);
   startOutboxPublisher();
   redisClient(true);

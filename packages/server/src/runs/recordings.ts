@@ -1,4 +1,4 @@
-import { ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
 import { recordingVersions, testRuns } from '@testdog/server/db/schema';
@@ -20,7 +20,7 @@ const recordingVersionFields = {
   schemaVersion: recordingVersions.schemaVersion,
 };
 
-export async function listRecordingVersions(runId: string, userId: UserScope) {
+export async function listRecordingVersions(runId: string, userId: WorkspaceId) {
   await assertRunAccess(runId, userId);
 
   return db
@@ -30,7 +30,7 @@ export async function listRecordingVersions(runId: string, userId: UserScope) {
     .orderBy(desc(recordingVersions.createdAt), desc(recordingVersions.id));
 }
 
-export async function saveRecordingVersion(runId: string, input: unknown, userId: UserScope) {
+export async function saveRecordingVersion(runId: string, input: unknown, userId: WorkspaceId) {
   const parsed = recordingCodeSchema.safeParse(input);
 
   if (!parsed.success) throw new WorkspaceError(recordingInputMessage);

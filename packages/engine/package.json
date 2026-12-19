@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@playwright/test": "catalog:",
+    "@testdog/ai": "workspace:*",
     "@testdog/contracts": "workspace:*",
     "agent-device": "catalog:",
     "openai": "catalog:",

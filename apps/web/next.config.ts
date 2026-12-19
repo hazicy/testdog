@@ -14,8 +14,8 @@ if (existsSync(resolve(workspaceRoot, 'pnpm-workspace.yaml'))) {
 const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: resolve(process.cwd(), '../..'),
-  transpilePackages: ['@testdog/contracts', '@testdog/engine', '@testdog/server'],
-  serverExternalPackages: ['playwright', '@playwright/test', 'agent-device'],
+  transpilePackages: ['@testdog/contracts', '@testdog/ai', '@testdog/server'],
+  serverExternalPackages: ['playwright', 'playwright-core', '@playwright/test', 'agent-device'],
   allowedDevOrigins: ['192.168.2.123', '192.168.2.35'],
 };
 

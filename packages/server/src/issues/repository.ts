@@ -2,7 +2,7 @@ import {
   ownershipValues,
   rowScope,
   ownedBy,
-  type UserScope,
+  type WorkspaceId,
 } from '@testdog/server/shared/ownership';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@testdog/server/db';
@@ -34,7 +34,7 @@ import type { z } from 'zod';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function issueFor(tx: Tx | typeof db, id: string, userId: UserScope, lock = false) {
+async function issueFor(tx: Tx | typeof db, id: string, userId: WorkspaceId, lock = false) {
   const query = tx
     .select()
     .from(issues)
@@ -46,7 +46,7 @@ async function issueFor(tx: Tx | typeof db, id: string, userId: UserScope, lock 
   return issue;
 }
 
-async function sourceSnapshot(tx: Tx, input: z.infer<typeof occurrenceInput>, userId: UserScope) {
+async function sourceSnapshot(tx: Tx, input: z.infer<typeof occurrenceInput>, userId: WorkspaceId) {
   const [run] = await tx
     .select()
     .from(testRuns)
@@ -121,7 +121,7 @@ async function sourceSnapshot(tx: Tx, input: z.infer<typeof occurrenceInput>, us
 
 export async function listIssues(
   page: PageQuery,
-  userId: UserScope,
+  userId: WorkspaceId,
   filters: { platform?: string; days?: number; sort?: string; runId?: string } = {},
 ) {
   if (filters.platform && !['all', 'web', 'android', 'ios'].includes(filters.platform))
@@ -195,7 +195,7 @@ export async function listIssues(
   };
 }
 
-export async function createIssue(input: z.infer<typeof issueInput>, userId: UserScope, tx: Tx) {
+export async function createIssue(input: z.infer<typeof issueInput>, userId: WorkspaceId, tx: Tx) {
   const { source, ...values } = issueInput.parse(input);
   const snapshot = source ? await sourceSnapshot(tx, source, userId) : undefined;
   const [issue] = await tx
@@ -218,7 +218,7 @@ export async function createIssue(input: z.infer<typeof issueInput>, userId: Use
 export async function updateIssue(
   id: string,
   input: z.infer<typeof issueUpdate>,
-  userId: UserScope,
+  userId: WorkspaceId,
 ) {
   const { version, closeReason, ...patch } = issueUpdate.parse(input);
 
@@ -247,7 +247,7 @@ export async function updateIssue(
   });
 }
 
-export async function deleteIssue(id: string, userId: UserScope) {
+export async function deleteIssue(id: string, userId: WorkspaceId) {
   await db.transaction(async (tx) => {
     await issueFor(tx, id, userId, true);
     // Remove dependent links in order; their triggers notify related run views.
@@ -260,7 +260,7 @@ export async function deleteIssue(id: string, userId: UserScope) {
 export async function linkOccurrence(
   id: string,
   input: z.infer<typeof occurrenceInput>,
-  userId: UserScope,
+  userId: WorkspaceId,
 ) {
   return db.transaction(async (tx) => {
     await issueFor(tx, id, userId, true);
@@ -290,7 +290,7 @@ export async function linkOccurrence(
 export async function startVerification(
   id: string,
   input: z.infer<typeof verificationInput>,
-  userId: UserScope,
+  userId: WorkspaceId,
   tx: Tx,
 ) {
   await issueFor(tx, id, userId, true);
@@ -334,7 +334,7 @@ export async function startVerification(
   return run;
 }
 
-export async function getIssue(id: string, userId: UserScope) {
+export async function getIssue(id: string, userId: WorkspaceId) {
   const issue = await issueFor(db, id, userId);
   const occurrences = await db
     .select()

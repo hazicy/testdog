@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 import { ExecutablePlanSchema, type PlanNode } from '@testdog/contracts/execution/plan';
 import {
   PlatformActionSchema,

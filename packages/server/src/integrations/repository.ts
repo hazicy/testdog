@@ -2,7 +2,7 @@ import {
   ownershipValues,
   rowScope,
   ownedBy,
-  type UserScope,
+  type WorkspaceId,
 } from '@testdog/server/shared/ownership';
 import { readBrowserProviders } from '@testdog/server/browser-providers/repository';
 import { randomUUID } from 'node:crypto';
@@ -63,7 +63,7 @@ function integrationView(row: typeof integrations.$inferSelect): Integration {
 async function integrationFor(
   tx: Tx | typeof db,
   channel: NotificationChannel,
-  userId: UserScope,
+  userId: WorkspaceId,
   lock = false,
 ) {
   const query = tx
@@ -75,7 +75,7 @@ async function integrationFor(
   return row;
 }
 
-export async function readIntegrations(userId: UserScope) {
+export async function readIntegrations(userId: WorkspaceId) {
   const rows = await db.select().from(integrations).where(ownedBy(integrations, userId));
   const history = await db
     .select({
@@ -120,7 +120,7 @@ export async function readIntegrations(userId: UserScope) {
 export async function saveIntegration(
   channel: NotificationChannel,
   raw: unknown,
-  userId: UserScope,
+  userId: WorkspaceId,
 ) {
   const parsed = channel === 'feishu' ? feishuInput.safeParse(raw) : emailInput.safeParse(raw);
 
@@ -191,7 +191,7 @@ export async function saveIntegration(
   });
 }
 
-export async function queueTest(channel: NotificationChannel, userId: UserScope, tx: Tx) {
+export async function queueTest(channel: NotificationChannel, userId: WorkspaceId, tx: Tx) {
   if (channel === 'email') requirePlatformSmtp();
   const row = await integrationFor(tx, channel, userId, true);
 
@@ -231,7 +231,7 @@ export async function queueTest(channel: NotificationChannel, userId: UserScope,
   return { deliveryId: delivery.id };
 }
 
-export async function retryDelivery(channel: NotificationChannel, id: string, userId: UserScope) {
+export async function retryDelivery(channel: NotificationChannel, id: string, userId: WorkspaceId) {
   if (channel === 'email') requirePlatformSmtp();
 
   return db.transaction(async (tx) => {

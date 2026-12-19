@@ -23,7 +23,7 @@
 
 浏览器组件、功能 hooks 和通用客户端代码不能直接导入本目录的运行时代码，边界由 ESLint 检查；共享类型从 `@testdog/contracts` 对应领域模块导入。后端代码使用普通模块，保留独立 worker 和测试直接运行的能力。
 
-HTTP 路由必须调用 Web 应用中的 `requireUserId(request)`，并将返回的 `UserScope` 传入查询、修改、执行创建和实时订阅。`null` 仅代表显式本地免登录模式的无归属数据，不表示所有用户。`getRun`、附件、录制、日志、取消及工作台查询都要求显式用户范围，创建和保存也不提供默认范围。漏传或传入 `undefined` 会失败；worker 使用 `getRunInternal` 等命名明确的内部入口。
+HTTP 路由必须调用 Web 应用中的 `requireUserId(request)`，并将返回的 `WorkspaceId` 传入查询、修改、执行创建和实时订阅。`null` 仅代表显式本地免登录模式的无归属数据，不表示所有用户。`getRun`、附件、录制、日志、取消及工作台查询都要求显式用户范围，创建和保存也不提供默认范围。漏传或传入 `undefined` 会失败；worker 使用 `getRunInternal` 等命名明确的内部入口。
 
 执行模块的依赖方向为：生命周期 → 问题业务 → 任务提交／证据读写 → 数据映射。证据仓库不调用问题业务或调度器；任务续约与超时回收直接调用 `scheduling`，列表统一调用 `workspace/queries.ts`。`tests/moduleGraph.test.ts` 检查生产模块的静态与动态运行时依赖，阻止循环依赖。
 

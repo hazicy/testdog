@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ compile: vi.fn(), auth: vi.fn() }));
 
 vi.mock('@/server/shared/auth', () => ({ requireUserId: mocks.auth }));
 vi.mock('@testdog/server/infrastructure/model', () => ({ modelClient: {} }));
-vi.mock('@testdog/engine/compiler/textCompiler', () => ({
+vi.mock('@testdog/ai/compiler/textCompiler', () => ({
   TextCompiler: class {
     compile = mocks.compile;
   },

@@ -2,7 +2,7 @@ import type { Page } from 'playwright';
 import type { Step } from '@testdog/contracts/execution/plan';
 import { locateWebElement } from '@testdog/engine/platform/web/webLocator';
 import { captureWebScreenshot } from '@testdog/engine/platform/web/screenshot';
-import { ReplanRequiredError } from '@testdog/engine/replanning';
+import { ReplanRequiredError } from '@testdog/ai/replanning';
 
 export async function executeWebAction(
   page: Page,

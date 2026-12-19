@@ -1,4 +1,4 @@
-import type { ModelClient } from '@testdog/engine/llm/contracts';
+import type { ModelClient } from '@testdog/ai/llm/contracts';
 import type { Plan } from '@testdog/contracts/execution/plan';
 import type { TestRun } from '@testdog/contracts/runs/types';
 import type {

@@ -1,11 +1,14 @@
 import { selectedTeam } from '@/server/shared/team';
-import { requireTeamMember } from '@testdog/server/teams/repository';
-import { teamScope } from '@testdog/server/shared/ownership';
+import {
+  ensureLocalWorkspace,
+  ensurePersonalWorkspace,
+  requireTeamMember,
+} from '@testdog/server/teams/repository';
 import { auth } from '@/server/auth/auth';
 import { WorkspaceError } from '@testdog/server/shared/errors';
-import type { UserScope } from '@testdog/server/shared/ownership';
+import type { WorkspaceId } from '@testdog/server/shared/ownership';
 
-export async function requireUserId(request: Request): Promise<UserScope> {
+export async function requireUserId(request: Request): Promise<WorkspaceId> {
   const session = await auth.api.getSession({ headers: request.headers });
 
   if (session) {
@@ -20,13 +23,13 @@ export async function requireUserId(request: Request): Promise<UserScope> {
     if (teamId) {
       await requireTeamMember(teamId, session.user.id);
 
-      return teamScope(teamId);
+      return teamId;
     }
 
-    return session.user.id;
+    return ensurePersonalWorkspace(session.user.id);
   }
 
-  if (process.env.TESTDOG_ALLOW_UNAUTHENTICATED === 'true') return null;
+  if (process.env.TESTDOG_ALLOW_UNAUTHENTICATED === 'true') return ensureLocalWorkspace();
   throw new WorkspaceError('请先登录', 401);
 }
 

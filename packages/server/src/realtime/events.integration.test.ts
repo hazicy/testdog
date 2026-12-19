@@ -69,7 +69,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   isolated.db = database.db;
   await database.client.query(
-    `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Live', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"legacy-desktop"}', 'Check', 'queued')`,
+    `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Live', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`,
     [runId],
   );
 }, 30000);
@@ -213,7 +213,7 @@ it.skipIf(!binary)('wakes task consumers only for committed queued runs', async 
   try {
     await vi.waitFor(() => expect(wakeup.revision).toBeGreaterThan(0));
     const revision = wakeup.revision;
-    const insert = `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Queued', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"legacy-desktop"}', 'Check', 'queued')`;
+    const insert = `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Queued', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`;
 
     await database.client.exec('BEGIN');
     await database.client.query(insert, [randomUUID()]);

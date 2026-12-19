@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { WorkspaceError } from '@testdog/server/shared/errors';
-import type { UserScope } from '@testdog/server/shared/ownership';
+import type { WorkspaceId } from '@testdog/server/shared/ownership';
 
 function key() {
   const secret = process.env.TESTDOG_INTEGRATION_SECRET || process.env.BETTER_AUTH_SECRET;
@@ -11,7 +11,7 @@ function key() {
   return createHash('sha256').update(`testdog:notification:v1:${secret}`).digest();
 }
 
-export function encryptSecret(config: unknown, userId: UserScope, channel: string) {
+export function encryptSecret(config: unknown, userId: WorkspaceId, channel: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key(), iv);
 
@@ -26,7 +26,7 @@ export function encryptSecret(config: unknown, userId: UserScope, channel: strin
   ].join('.');
 }
 
-export function decryptSecret(value: string, userId: UserScope, channel: string): unknown {
+export function decryptSecret(value: string, userId: WorkspaceId, channel: string): unknown {
   try {
     const [version, iv, tag, data] = value.split('.');
 

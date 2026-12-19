@@ -1,13 +1,13 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { testCases, testRuns } from '@testdog/server/db/schema';
 import { emptyRunCounts } from '@testdog/contracts/workspace/types';
-import { ownedBy, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { searchPattern } from '@testdog/server/shared/pagination';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 
 export function testFilter(
   { q, status }: { q: string; status: string },
-  userId: UserScope,
+  userId: WorkspaceId,
   folderId?: string | null,
 ) {
   if (status !== 'all' && status !== 'none' && !Object.hasOwn(emptyRunCounts(), status))

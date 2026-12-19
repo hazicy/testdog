@@ -11,15 +11,15 @@ import {
   check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { authUsers } from './auth';
-import { teams } from './teams';
+import { workspaces } from './workspaces';
 
 export const notificationIntegrations = pgTable(
   'notification_integrations',
   {
     id: uuid().primaryKey().defaultRandom(),
-    userId: text().references(() => authUsers.id),
-    teamId: uuid().references(() => teams.id),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     channel: text({ enum: ['feishu', 'email'] }).notNull(),
     enabled: boolean().notNull().default(false),
     events: jsonb()
@@ -31,23 +31,16 @@ export const notificationIntegrations = pgTable(
     updatedAt: timestamp({ withTimezone: true, mode: 'string' }).notNull().defaultNow(),
   },
   (table) => [
-    check(
-      'notification_integrations_ownership_check',
-      sql`${table.userId} is null or ${table.teamId} is null`,
-    ),
-    uniqueIndex('notification_integrations_team_idx').on(table.teamId, table.channel),
-    uniqueIndex('notification_integrations_owner_idx').on(table.userId, table.channel),
-    uniqueIndex('notification_integrations_legacy_idx')
-      .on(table.channel)
-      .where(sql`${table.userId} is null and ${table.teamId} is null`),
+    uniqueIndex('notification_integrations_workspace_idx').on(table.workspaceId, table.channel),
     check('notification_integrations_channel_check', sql`${table.channel} in ('feishu','email')`),
   ],
 );
 
 export const notificationEventRecords = pgTable('notification_events', {
   id: uuid().primaryKey().defaultRandom(),
-  userId: text().references(() => authUsers.id),
-  teamId: uuid().references(() => teams.id),
+  workspaceId: uuid()
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
   sourceKey: text().notNull().unique(),
   eventType: text().notNull(),
   payload: jsonb()
@@ -94,8 +87,9 @@ export const browserProviderIntegrations = pgTable(
   'browser_provider_integrations',
   {
     id: uuid().primaryKey().defaultRandom(),
-    userId: text().references(() => authUsers.id),
-    teamId: uuid().references(() => teams.id),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     provider: text().notNull(),
     enabled: boolean().notNull().default(false),
     encryptedConfig: text().notNull(),
@@ -103,23 +97,12 @@ export const browserProviderIntegrations = pgTable(
     updatedAt: timestamp({ withTimezone: true, mode: 'string' }).notNull().defaultNow(),
   },
   (table) => [
-    check(
-      'browser_provider_integrations_ownership_check',
-      sql`${table.userId} is null or ${table.teamId} is null`,
+    uniqueIndex('browser_provider_integrations_workspace_idx').on(
+      table.workspaceId,
+      table.provider,
     ),
-    uniqueIndex('browser_provider_integrations_team_idx').on(table.teamId, table.provider),
-    uniqueIndex('browser_providers_active_team_idx')
-      .on(table.teamId)
+    uniqueIndex('browser_provider_integrations_active_workspace_idx')
+      .on(table.workspaceId)
       .where(sql`${table.enabled} = true`),
-    uniqueIndex('browser_provider_integrations_owner_idx').on(table.userId, table.provider),
-    uniqueIndex('browser_provider_integrations_active_owner_idx')
-      .on(table.userId)
-      .where(sql`${table.enabled} = true`),
-    uniqueIndex('browser_provider_integrations_active_legacy_idx')
-      .on(sql`(1)`)
-      .where(sql`${table.userId} is null and ${table.teamId} is null and ${table.enabled} = true`),
-    uniqueIndex('browser_provider_integrations_legacy_idx')
-      .on(table.provider)
-      .where(sql`${table.userId} is null and ${table.teamId} is null`),
   ],
 );

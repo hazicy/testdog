@@ -13,5 +13,9 @@ export async function createTestDatabase() {
       await client.exec(await readFile(join(directory, entry, 'migration.sql'), 'utf8'));
   }
 
+  await client.exec(
+    `INSERT INTO workspaces (id, name, kind) VALUES ('00000000-0000-0000-0000-000000000001', 'Local', 'personal') ON CONFLICT DO NOTHING`,
+  );
+
   return { client, db: drizzle({ client }) };
 }

@@ -10,8 +10,6 @@ await build({
     notifications: 'src/processes/notifications.ts',
     'register-build': 'src/commands/register-build.ts',
     'recover-resource': 'src/commands/recover-resource.ts',
-    'assign-legacy-data': 'src/commands/assign-legacy-data.ts',
-    'backfill-issues': 'src/commands/backfill-issues.ts',
   },
   outdir: 'dist',
   outExtension: { '.js': '.mjs' },

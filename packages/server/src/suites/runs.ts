@@ -5,7 +5,7 @@ import { descendantSuiteIds } from '@testdog/contracts/suites/tree';
 import { suiteRunStatus, type SuiteRunSummary } from '@testdog/contracts/suites/types';
 import { emptyRunCounts } from '@testdog/contracts/workspace/types';
 import { activeRunStatuses } from '@testdog/contracts/runs/types';
-import { ownedBy, ownershipValues, type UserScope } from '@testdog/server/shared/ownership';
+import { ownedBy, ownershipValues, type WorkspaceId } from '@testdog/server/shared/ownership';
 import { WorkspaceError } from '@testdog/server/shared/errors';
 import { validId } from '@testdog/server/http/api';
 import { pageCursor, searchPattern, type PageQuery } from '@testdog/server/shared/pagination';
@@ -16,7 +16,7 @@ import { lockTree, folderFor } from './folders';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export async function startSuite(request: Request, id: string, scope: UserScope) {
+export async function startSuite(request: Request, id: string, scope: WorkspaceId) {
   validId(id);
 
   return submitOnce(
@@ -60,7 +60,7 @@ export async function startSuite(request: Request, id: string, scope: UserScope)
 
 async function summarizeBatches(
   batches: (typeof suiteRuns.$inferSelect)[],
-  scope: UserScope,
+  scope: WorkspaceId,
 ): Promise<SuiteRunSummary[]> {
   const rows = batches.length
     ? await db
@@ -102,7 +102,7 @@ async function summarizeBatches(
 
 export async function listSuiteRuns(
   { limit, q, cursor }: PageQuery,
-  scope: UserScope,
+  scope: WorkspaceId,
   suiteId?: string,
 ) {
   if (suiteId) validId(suiteId);
@@ -130,7 +130,7 @@ export async function listSuiteRuns(
   };
 }
 
-async function batchFor(id: string, scope: UserScope, tx: Tx | typeof db = db) {
+async function batchFor(id: string, scope: WorkspaceId, tx: Tx | typeof db = db) {
   validId(id);
   const [batch] = await tx
     .select()
@@ -142,7 +142,7 @@ async function batchFor(id: string, scope: UserScope, tx: Tx | typeof db = db) {
   return batch;
 }
 
-export async function getSuiteRun(id: string, scope: UserScope) {
+export async function getSuiteRun(id: string, scope: WorkspaceId) {
   const batch = await batchFor(id, scope);
   const rows = await db
     .select(runSummaryColumns)
@@ -166,7 +166,7 @@ export async function getSuiteRun(id: string, scope: UserScope) {
   };
 }
 
-export async function cancelSuiteRun(id: string, scope: UserScope) {
+export async function cancelSuiteRun(id: string, scope: WorkspaceId) {
   return db.transaction(async (tx) => {
     await batchFor(id, scope, tx);
     await tx.update(suiteRuns).set({ cancelRequested: true }).where(eq(suiteRuns.id, id));

@@ -2,7 +2,7 @@ import type { TestCase } from '@testdog/contracts/test-cases/types';
 
 export type CaseSettingsValue = {
   platform: 'web' | 'android' | 'ios';
-  webProfile: 'Pixel 7' | 'iPhone 13' | 'legacy-desktop';
+  webProfile: 'Pixel 7' | 'iPhone 13' | 'desktop';
   userAgent: string;
   appId: string;
   deviceProfileId: string;
@@ -19,7 +19,7 @@ export function initialCaseSettings(test?: TestCase): CaseSettingsValue {
 
   return {
     platform: target?.platform ?? 'web',
-    webProfile: target?.platform === 'web' ? target.deviceProfile : 'legacy-desktop',
+    webProfile: target?.platform === 'web' ? target.deviceProfile : 'desktop',
     userAgent: target?.platform === 'web' ? (target.userAgent ?? '') : '',
     appId: native?.appId ?? '',
     deviceProfileId: native?.deviceProfileId ?? '',

@@ -10,16 +10,16 @@ import {
   check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { authUsers } from './auth';
-import { teams } from './teams';
+import { workspaces } from './workspaces';
 import { testRuns, runSteps } from './runs';
 
 export const issues = pgTable(
   'issues',
   {
     id: uuid().primaryKey().defaultRandom(),
-    userId: text().references(() => authUsers.id),
-    teamId: uuid().references(() => teams.id),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     title: text().notNull(),
     status: text({ enum: ['open', 'in_progress', 'pending_verification', 'closed'] })
       .notNull()
@@ -33,9 +33,7 @@ export const issues = pgTable(
     updatedAt: timestamp({ withTimezone: true, mode: 'string' }).notNull().defaultNow(),
   },
   (table) => [
-    check('issues_ownership_check', sql`${table.userId} is null or ${table.teamId} is null`),
-    index('issues_team_idx').on(table.teamId, table.updatedAt, table.id),
-    index('issues_user_updated_idx').on(table.userId, table.updatedAt, table.id),
+    index('issues_workspace_updated_idx').on(table.workspaceId, table.updatedAt, table.id),
     check(
       'issues_status_check',
       sql`${table.status} in ('open','in_progress','pending_verification','closed')`,

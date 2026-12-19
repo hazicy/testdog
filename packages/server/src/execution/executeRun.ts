@@ -1,5 +1,5 @@
 import { logger } from '@testdog/server/infrastructure/logger';
-import { budgetedModel, modelBudgetFromEnv } from '@testdog/engine/llm/budget';
+import { budgetedModel, modelBudgetFromEnv } from '@testdog/ai/llm/budget';
 import { recordModelCall } from '@testdog/server/runs/modelUsage';
 import { targetUrl } from '@testdog/contracts/execution/target';
 import { leaseScope, LostLeaseError, setRunPhase } from '@testdog/server/scheduling/lease';
@@ -7,7 +7,7 @@ import { releaseLease, renewLease } from '@testdog/server/scheduling/scheduler';
 import { appendEvent, savePlan } from '@testdog/server/runs/repository';
 import { finishRun } from '@testdog/server/runs/lifecycle';
 import { normalizeReplaySteps } from '@testdog/contracts/runs/lib/replay';
-import { TextCompiler } from '@testdog/engine/compiler/textCompiler';
+import { TextCompiler } from '@testdog/ai/compiler/textCompiler';
 import { modelClient } from '@testdog/server/infrastructure/model';
 import { PlanRunner } from '@testdog/engine/planRunner';
 import { openPlatformRuntime } from '@testdog/server/execution/runtime';

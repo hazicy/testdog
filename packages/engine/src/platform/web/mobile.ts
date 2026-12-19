@@ -4,7 +4,7 @@ import { WebTargetSchema, type WebTarget } from '@testdog/contracts/execution/ta
 export function resolveWebProfile(input: WebTarget): BrowserContextOptions {
   const target = WebTargetSchema.parse(input);
 
-  if (target.deviceProfile === 'legacy-desktop')
+  if (target.deviceProfile === 'desktop')
     return {
       viewport: { width: 1280, height: 800 },
       ...(target.userAgent ? { userAgent: target.userAgent } : {}),

@@ -2,7 +2,7 @@ import {
   ownershipValues,
   rowScope,
   ownedBy,
-  type UserScope,
+  type WorkspaceId,
 } from '@testdog/server/shared/ownership';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -51,7 +51,7 @@ function view(
   }
 }
 
-export async function readBrowserProviders(userId: UserScope) {
+export async function readBrowserProviders(userId: WorkspaceId) {
   const rows = await db.select().from(integrations).where(ownedBy(integrations, userId));
 
   return browserProviderDefinitions.map((definition) =>
@@ -62,7 +62,7 @@ export async function readBrowserProviders(userId: UserScope) {
   );
 }
 
-export async function saveBrowserProvider(provider: string, raw: unknown, userId: UserScope) {
+export async function saveBrowserProvider(provider: string, raw: unknown, userId: WorkspaceId) {
   const definition = browserProviderDefinition(provider);
   const parsed = saveInput.safeParse(raw);
 
@@ -144,7 +144,7 @@ export async function saveBrowserProvider(provider: string, raw: unknown, userId
   }
 }
 
-export async function savedBrowserProvider(provider: string, userId: UserScope) {
+export async function savedBrowserProvider(provider: string, userId: WorkspaceId) {
   const definition = browserProviderDefinition(provider);
   const [row] = await db
     .select()
@@ -161,7 +161,7 @@ export async function savedBrowserProvider(provider: string, userId: UserScope) 
 
 export async function browserProviderForRun(runId: string, browser: WebTarget['browser']) {
   const [run] = await db
-    .select({ userId: testRuns.userId, teamId: testRuns.teamId })
+    .select({ workspaceId: testRuns.workspaceId })
     .from(testRuns)
     .where(eq(testRuns.id, runId));
 
