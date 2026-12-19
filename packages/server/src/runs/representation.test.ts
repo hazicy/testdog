@@ -24,6 +24,7 @@ vi.mock('@testdog/server/db', async () => {
     }),
   };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { createRun } from './submission';
 import { getRunRepresentation } from './repository';
 import { jsonResponse } from '@testdog/server/http/jsonResponse';
@@ -31,13 +32,21 @@ import { jsonResponse } from '@testdog/server/http/jsonResponse';
 afterAll(() => isolated.client!.close());
 
 it('validates scope and returns 304 without reading detail tables or serializing the body', async () => {
-  const run = await createRun({ case: 'Check', url: 'https://example.com' }, undefined, null);
-  const initial = await getRunRepresentation(run.id, null, null);
+  const run = await createRun(
+    { case: 'Check', url: 'https://example.com' },
+    undefined,
+    LOCAL_WORKSPACE_ID,
+  );
+  const initial = await getRunRepresentation(run.id, LOCAL_WORKSPACE_ID, null);
 
   isolated.queries.length = 0;
 
   try {
-    const cached = await getRunRepresentation(run.id, null, `"other", ${initial.etag}`);
+    const cached = await getRunRepresentation(
+      run.id,
+      LOCAL_WORKSPACE_ID,
+      `"other", ${initial.etag}`,
+    );
 
     expect(cached.run).toBeUndefined();
     const statements = isolated.queries.join('\n');
@@ -56,7 +65,9 @@ it('validates scope and returns 304 without reading detail tables or serializing
 
     expect(response.status).toBe(304);
     expect(response.body).toBeNull();
-    await expect(getRunRepresentation(run.id, 'another-user', initial.etag)).rejects.toMatchObject({
+    await expect(
+      getRunRepresentation(run.id, '00000000-0000-4000-8000-00000000000b', initial.etag),
+    ).rejects.toMatchObject({
       status: 404,
     });
   } finally {
@@ -65,8 +76,12 @@ it('validates scope and returns 304 without reading detail tables or serializing
 });
 
 it('invalidates updates and deletions of every detail collection while ignoring lease heartbeats', async () => {
-  const run = await createRun({ case: 'Check', url: 'https://example.com' }, undefined, null);
-  let previous = await getRunRepresentation(run.id, null, null);
+  const run = await createRun(
+    { case: 'Check', url: 'https://example.com' },
+    undefined,
+    LOCAL_WORKSPACE_ID,
+  );
+  let previous = await getRunRepresentation(run.id, LOCAL_WORKSPACE_ID, null);
   const step = randomUUID();
   const artifact = randomUUID();
   const event = randomUUID();
@@ -94,7 +109,7 @@ it('invalidates updates and deletions of every detail collection while ignoring 
 
   for (const [sql, values] of statements) {
     await isolated.client!.query(sql, values);
-    const next = await getRunRepresentation(run.id, null, previous.etag);
+    const next = await getRunRepresentation(run.id, LOCAL_WORKSPACE_ID, previous.etag);
 
     expect(next.run, sql).toBeDefined();
     expect(next.etag, sql).not.toBe(previous.etag);
@@ -105,5 +120,7 @@ it('invalidates updates and deletions of every detail collection while ignoring 
     `UPDATE test_runs SET "leaseUntil"=now()+interval '1 minute' WHERE id=$1`,
     [run.id],
   );
-  expect((await getRunRepresentation(run.id, null, previous.etag)).run).toBeUndefined();
+  expect(
+    (await getRunRepresentation(run.id, LOCAL_WORKSPACE_ID, previous.etag)).run,
+  ).toBeUndefined();
 });

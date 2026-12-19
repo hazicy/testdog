@@ -17,6 +17,7 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: result.db };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { saveTest } from '@testdog/server/test-cases/repository';
 import { createRun } from '@testdog/server/runs/submission';
 import { getRun } from '@testdog/server/runs/repository';
@@ -123,18 +124,22 @@ it.skipIf(!enabled).each(regressionCases)(
                 tags: ['regression', 'engine-baseline'],
               },
               undefined,
-              null,
+              LOCAL_WORKSPACE_ID,
             );
 
-            run = await createRun({ testId: test.id }, undefined, null);
+            run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
           } else {
             if (!source?.replayable || source.status !== 'passed')
               throw new Error('本轮录制未通过或不可重放，重放被阻塞');
-            run = await createRun({ mode: 'replay', sourceRunId: source.id }, undefined, null);
+            run = await createRun(
+              { mode: 'replay', sourceRunId: source.id },
+              undefined,
+              LOCAL_WORKSPACE_ID,
+            );
           }
 
           await executeTestRun(run);
-          const result = await getRun(run.id, { userId: null });
+          const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
           const oracle = observed.get(path);
 
           if (mode === 'record') source = result;

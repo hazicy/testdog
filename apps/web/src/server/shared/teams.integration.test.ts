@@ -34,11 +34,15 @@ import {
   notificationDeliveries,
   realtimeOutbox,
 } from '@testdog/server/db/schema';
-import { executeTeamCommand, listTeams } from '@testdog/server/teams/repository';
+import {
+  ensurePersonalWorkspace,
+  executeTeamCommand,
+  listTeams,
+} from '@testdog/server/teams/repository';
 import { createRun } from '@testdog/server/runs/submission';
 import { getRun } from '@testdog/server/runs/repository';
 import { getTest, saveTest } from '@testdog/server/test-cases/repository';
-import { ownershipValues, ownedBy, teamScope } from '@testdog/server/shared/ownership';
+import { ownershipValues, ownedBy, LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { encryptSecret, decryptSecret } from '@testdog/server/infrastructure/secrets';
 import { requireUserId } from '@/server/shared/auth';
 import { POST } from '@/app/api/teams/route';
@@ -93,24 +97,28 @@ test('shares one team workspace while isolating personal, legacy and other team 
   ).rejects.toMatchObject({ status: 410 });
   const scope = await requireUserId(request('bob', id!));
 
-  expect(scope).toBe(teamScope(id!));
+  expect(scope).toBe(id!);
   const shared = await saveTest(input, undefined, scope);
   const run = await db.transaction((tx) => createRun({ testId: shared.id }, tx, scope));
 
   expect((await getRun(run.id, { userId: scope })).id).toBe(run.id);
-  await expect(getRun(run.id, { userId: 'alice' })).rejects.toMatchObject({ status: 404 });
-  await expect(getRun(run.id, { userId: teamScope(other!) })).rejects.toMatchObject({
+  await expect(getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).rejects.toMatchObject({ status: 404 });
+  await expect(getRun(run.id, { userId: other! })).rejects.toMatchObject({
     status: 404,
   });
 
-  const personal = await saveTest({ ...input, name: 'Personal' }, undefined, 'alice');
+  const personal = await saveTest(
+    { ...input, name: 'Personal' },
+    undefined,
+    await ensurePersonalWorkspace(alice.id),
+  );
 
   expect((await getTest(shared.id, await requireUserId(request('alice', id!)))).name).toBe(
     'Shared',
   );
   await saveTest({ ...input, name: 'Edited by Bob' }, shared.id, scope);
-  expect((await getTest(shared.id, teamScope(id!))).name).toBe('Edited by Bob');
-  for (const denied of ['alice', null, teamScope(other!)])
+  expect((await getTest(shared.id, id!)).name).toBe('Edited by Bob');
+  for (const denied of [LOCAL_WORKSPACE_ID, other!])
     await expect(getTest(shared.id, denied)).rejects.toMatchObject({ status: 404 });
   await expect(getTest(personal.id, scope)).rejects.toMatchObject({ status: 404 });
   await expect(requireUserId(request('eve', id!))).rejects.toMatchObject({ status: 403 });
@@ -127,7 +135,7 @@ test('shares one team workspace while isolating personal, legacy and other team 
   const outbox = await db.select().from(realtimeOutbox).where(ownedBy(realtimeOutbox, scope));
 
   expect(outbox.length).toBeGreaterThan(0);
-  expect(outbox.every((row) => row.teamId === id && row.userId === null)).toBe(true);
+  expect(outbox.every((row) => row.workspaceId === id)).toBe(true);
 });
 
 test('revokes and expires invitations, and replaces old invitation links', async () => {
@@ -158,7 +166,7 @@ test('revokes and expires invitations, and replaces old invitation links', async
   const third = await executeTeamCommand(alice, { action: 'invite', teamId: id, email: bob.email });
 
   await fixture.database!.client.exec(
-    'UPDATE team_invitations SET "expiresAt" = now() - interval \'1 day\'',
+    'UPDATE workspace_invitations SET "expiresAt" = now() - interval \'1 day\'',
   );
   await expect(
     executeTeamCommand(bob, { action: 'accept', token: third.invitationToken }),
@@ -174,12 +182,12 @@ test('keeps team notification routing and encrypted integration credentials isol
     action: 'create',
     name: 'Other notifications',
   });
-  const scope = teamScope(id!);
+  const scope = id!;
   const encrypted = encryptSecret({ secret: 'shared' }, scope, 'email');
 
   expect(decryptSecret(encrypted, scope, 'email')).toEqual({ secret: 'shared' });
-  expect(() => decryptSecret(encrypted, teamScope(other!), 'email')).toThrow();
-  for (const owner of [scope, teamScope(other!), null, alice.id])
+  expect(() => decryptSecret(encrypted, other!, 'email')).toThrow();
+  for (const owner of [scope, other!, LOCAL_WORKSPACE_ID])
     await db.insert(notificationIntegrations).values({
       ...ownershipValues(owner),
       channel: 'email',
@@ -202,14 +210,14 @@ test('keeps team notification routing and encrypted integration credentials isol
     run.id,
   ]);
   const deliveries = await db
-    .select({ teamId: notificationIntegrations.teamId })
+    .select({ workspaceId: notificationIntegrations.workspaceId })
     .from(notificationDeliveries)
     .innerJoin(
       notificationIntegrations,
       eq(notificationIntegrations.id, notificationDeliveries.integrationId),
     );
 
-  expect(deliveries).toEqual([{ teamId: id }]);
+  expect(deliveries).toEqual([{ workspaceId: id }]);
 });
 
 test('protects workspace switching from forged membership and cross-origin requests', async () => {

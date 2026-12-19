@@ -3,6 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const getSession = vi.hoisted(() => vi.fn());
 
 vi.mock('@/server/auth/auth', () => ({ auth: { api: { getSession } } }));
+vi.mock('@testdog/server/teams/repository', () => ({
+  ensureLocalWorkspace: vi.fn(async () => '00000000-0000-0000-0000-000000000001'),
+  ensurePersonalWorkspace: vi.fn(async (userId: string) => `ws-${userId}`),
+  requireTeamMember: vi.fn(),
+}));
 import { requireUserId, workspaceAuthorized } from '@/server/shared/auth';
 
 beforeEach(() => {
@@ -43,7 +48,7 @@ test('derives ownership from the session and rejects unauthenticated API calls',
   getSession.mockResolvedValue(null);
   await expect(requireUserId(request)).rejects.toMatchObject({ status: 401 });
   vi.stubEnv('TESTDOG_ALLOW_UNAUTHENTICATED', 'true');
-  expect(await requireUserId(request)).toBeNull();
+  expect(await requireUserId(request)).toBe('00000000-0000-0000-0000-000000000001');
   getSession.mockResolvedValue({ user: { id: 'real-user' } });
-  expect(await requireUserId(request)).toBe('real-user');
+  expect(await requireUserId(request)).toBe('ws-real-user');
 });

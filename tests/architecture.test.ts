@@ -164,8 +164,9 @@ it.each([
 
 it.each([
   ['contracts', []],
-  ['engine', ['@testdog/contracts']],
-  ['server', ['@testdog/contracts', '@testdog/engine']],
+  ['ai', ['@testdog/contracts']],
+  ['engine', ['@testdog/contracts', '@testdog/ai']],
+  ['server', ['@testdog/contracts', '@testdog/ai', '@testdog/engine']],
 ] as const)(
   'keeps %s package dependencies in the intended direction, including tests',
   (name, allowed) => {

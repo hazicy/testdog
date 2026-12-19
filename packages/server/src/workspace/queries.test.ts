@@ -12,6 +12,7 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: result.db };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { listRunPage, listTestPage, workspaceStats } from '@testdog/server/workspace/queries';
 import { createRun } from '@testdog/server/runs/submission';
 import { getRun } from '@testdog/server/runs/repository';
@@ -41,28 +42,28 @@ it('uses target URLs consistently in historical detail, summaries and search', a
       },
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
   const web = await createRun(
     { case: 'Web snapshot', url: 'https://example.com/current' },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
-  expect((await getRun(native.id, { userId: null })).url).toBe('');
-  expect((await getRun(web.id, { userId: null })).url).toBe('https://example.com/current');
-  const summaries = (await listRunPage(page(), null)).runs;
+  expect((await getRun(native.id, { userId: LOCAL_WORKSPACE_ID })).url).toBe('');
+  expect((await getRun(web.id, { userId: LOCAL_WORKSPACE_ID })).url).toBe('https://example.com/current');
+  const summaries = (await listRunPage(page(), LOCAL_WORKSPACE_ID)).runs;
 
   expect(summaries.find((run) => run.id === native.id)?.url).toBe('');
   expect(summaries.find((run) => run.id === web.id)?.url).toBe('https://example.com/current');
-  expect((await listRunPage(page('q=stale'), null)).runs).toHaveLength(0);
-  expect((await listRunPage(page('q=current'), null)).runs.map((run) => run.id)).toEqual([web.id]);
+  expect((await listRunPage(page('q=stale'), LOCAL_WORKSPACE_ID)).runs).toHaveLength(0);
+  expect((await listRunPage(page('q=current'), LOCAL_WORKSPACE_ID)).runs.map((run) => run.id)).toEqual([web.id]);
 });
 
 it('preserves microsecond cursor precision and does not duplicate or skip tied timestamps', async () => {
   const runs = await Promise.all(
     Array.from({ length: 4 }, (_, i) =>
-      createRun({ case: `Run ${i}`, url: input.url }, undefined, null),
+      createRun({ case: `Run ${i}`, url: input.url }, undefined, LOCAL_WORKSPACE_ID),
     ),
   );
 
@@ -71,10 +72,10 @@ it('preserves microsecond cursor precision and does not duplicate or skip tied t
       `2026-10-10T00:00:00.00000${i > 1 ? 2 : 1}Z`,
       run.id,
     ]);
-  const first = await listRunPage(page('limit=1'), null);
-  const second = await listRunPage(page(`limit=1&cursor=${first.nextCursor}`), null);
-  const third = await listRunPage(page(`limit=1&cursor=${second.nextCursor}`), null);
-  const fourth = await listRunPage(page(`limit=1&cursor=${third.nextCursor}`), null);
+  const first = await listRunPage(page('limit=1'), LOCAL_WORKSPACE_ID);
+  const second = await listRunPage(page(`limit=1&cursor=${first.nextCursor}`), LOCAL_WORKSPACE_ID);
+  const third = await listRunPage(page(`limit=1&cursor=${second.nextCursor}`), LOCAL_WORKSPACE_ID);
+  const fourth = await listRunPage(page(`limit=1&cursor=${third.nextCursor}`), LOCAL_WORKSPACE_ID);
 
   expect(
     new Set([...first.runs, ...second.runs, ...third.runs, ...fourth.runs].map((run) => run.id))
@@ -83,47 +84,47 @@ it('preserves microsecond cursor precision and does not duplicate or skip tied t
   expect(fourth.nextCursor).toBeNull();
 });
 it('filters by latest case status, independently returns latest runs and keeps global statistics', async () => {
-  const test = await saveTest(input, undefined, null);
-  const untouched = await saveTest({ ...input, name: 'Unrun' }, undefined, null);
-  const old = await createRun({ testId: test.id }, undefined, null);
+  const test = await saveTest(input, undefined, LOCAL_WORKSPACE_ID);
+  const untouched = await saveTest({ ...input, name: 'Unrun' }, undefined, LOCAL_WORKSPACE_ID);
+  const old = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
   await db
     .update(testRuns)
     .set({ status: 'failed', startedAt: '2026-10-09T00:00:00Z' })
     .where(eq(testRuns.id, old.id));
-  const latest = await createRun({ testId: test.id }, undefined, null);
+  const latest = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
   await db.update(testRuns).set({ status: 'passed' }).where(eq(testRuns.id, latest.id));
-  const cases = await listTestPage(page('limit=1&q=smoke&status=passed'), null);
+  const cases = await listTestPage(page('limit=1&q=smoke&status=passed'), LOCAL_WORKSPACE_ID);
 
   expect(cases.tests.map((test) => test.id)).toEqual([test.id]);
   expect(cases.latestRuns.map((run) => run.id)).toEqual([latest.id]);
-  expect((await listTestPage(page('status=failed'), null)).tests).toEqual([]);
-  expect((await listTestPage(page('status=none'), null)).tests.map((test) => test.id)).toEqual([
+  expect((await listTestPage(page('status=failed'), LOCAL_WORKSPACE_ID)).tests).toEqual([]);
+  expect((await listTestPage(page('status=none'), LOCAL_WORKSPACE_ID)).tests.map((test) => test.id)).toEqual([
     untouched.id,
   ]);
-  expect((await listRunPage(page('status=failed'), null)).runs.map((run) => run.id)).toEqual([
+  expect((await listRunPage(page('status=failed'), LOCAL_WORKSPACE_ID)).runs.map((run) => run.id)).toEqual([
     old.id,
   ]);
-  expect(await workspaceStats(null)).toMatchObject({
+  expect(await workspaceStats(LOCAL_WORKSPACE_ID)).toMatchObject({
     testCount: 2,
     runCount: 2,
     counts: { passed: 1, failed: 1 },
   });
 });
 it('searches literal wildcard characters and rejects malformed page inputs', async () => {
-  const match = await createRun({ case: '100%_done', url: input.url }, undefined, null);
-  const other = await createRun({ case: '100xyzdone', url: input.url }, undefined, null);
+  const match = await createRun({ case: '100%_done', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
+  const other = await createRun({ case: '100xyzdone', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
   await db.update(testRuns).set({ name: '100%_done' }).where(eq(testRuns.id, match.id));
   await db.update(testRuns).set({ name: '100xyzdone' }).where(eq(testRuns.id, other.id));
-  expect((await listRunPage(page('q=%25_'), null)).runs.map((run) => run.id)).toEqual([match.id]);
+  expect((await listRunPage(page('q=%25_'), LOCAL_WORKSPACE_ID)).runs.map((run) => run.id)).toEqual([match.id]);
   expect(() => page('cursor=bad')).toThrow('游标');
   expect(() => page('limit=1000000')).toThrow('分页');
-  await expect(listTestPage(page('status=wrong'), null)).rejects.toThrow('状态');
+  await expect(listTestPage(page('status=wrong'), LOCAL_WORKSPACE_ID)).rejects.toThrow('状态');
 });
 it('returns all logs with server filters and leaves normal details light', async () => {
-  const run = await createRun({ case: 'Logs', url: input.url }, undefined, null);
+  const run = await createRun({ case: 'Logs', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
   const base = {
     at: '2026-10-10T00:00:00Z',
     elapsedMs: 10,
@@ -158,29 +159,29 @@ it('returns all logs with server filters and leaves normal details light', async
     .values(additional.map((data) => ({ id: data.id, runId: run.id, data })));
   const request = (query: string) =>
     new Request(`http://localhost/api/runs/${run.id}/logs?kind=console&${query}`);
-  const first = await listBrowserLogs(run.id, request('errors=true'), null);
+  const first = await listBrowserLogs(run.id, request('errors=true'), LOCAL_WORKSPACE_ID);
 
   expect(first).toEqual({ logs: [firstLog, durable] });
-  expect((await listBrowserLogs(run.id, request('untilMs=15'), null)).logs).toEqual([firstLog]);
-  expect((await listBrowserLogs(run.id, request('q=absent'), null)).logs).toEqual([]);
-  expect(await getRun(run.id, { userId: null })).not.toHaveProperty('browserLogs');
+  expect((await listBrowserLogs(run.id, request('untilMs=15'), LOCAL_WORKSPACE_ID)).logs).toEqual([firstLog]);
+  expect((await listBrowserLogs(run.id, request('q=absent'), LOCAL_WORKSPACE_ID)).logs).toEqual([]);
+  expect(await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).not.toHaveProperty('browserLogs');
   expect(
     (
       await listBrowserLogs(
         run.id,
         new Request(`http://localhost/api/runs/${run.id}/logs?kind=all`),
-        null,
+        LOCAL_WORKSPACE_ID,
       )
     ).logs.map((log) => log.kind),
   ).toEqual(['console', 'console', 'network', ...additional.map(() => 'console')]);
 });
 it('list and detail reads never reclaim an expired execution', async () => {
-  const run = await createRun({ case: 'Read only', url: input.url }, undefined, null);
+  const run = await createRun({ case: 'Read only', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
   await db
     .update(testRuns)
     .set({ status: 'running', leaseUntil: '2020-01-01T00:00:00Z' })
     .where(eq(testRuns.id, run.id));
-  expect((await getRun(run.id, { userId: null })).status).toBe('running');
-  expect((await listRunPage(page(), null)).runs[0].status).toBe('running');
+  expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('running');
+  expect((await listRunPage(page(), LOCAL_WORKSPACE_ID)).runs[0].status).toBe('running');
 });

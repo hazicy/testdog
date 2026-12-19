@@ -13,6 +13,7 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: result.db };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { saveTest, deleteTest } from '@testdog/server/test-cases/repository';
 import { createRun as createQueuedRun } from '@testdog/server/runs/submission';
 import {
@@ -42,8 +43,8 @@ import { listBrowserLogs } from '@testdog/server/runs/logs';
 import { listRunPage, listTestPage } from '@testdog/server/workspace/queries';
 
 const page = { limit: 50, q: '', status: 'all', cursor: undefined };
-const listRuns = async () => (await listRunPage(page, null)).runs;
-const listTests = async () => (await listTestPage(page, null)).tests;
+const listRuns = async () => (await listRunPage(page, LOCAL_WORKSPACE_ID)).runs;
+const listTests = async () => (await listTestPage(page, LOCAL_WORKSPACE_ID)).tests;
 
 const testLeases = new Map<string, RunLease>();
 
@@ -58,7 +59,7 @@ async function createRun(...args: Parameters<typeof createQueuedRun>) {
   testLeases.set(run.id, claim.lease);
   await withLease(claim.lease, () => setRunPhase(run.id, 'running'));
 
-  return getRun(run.id, { userId: null });
+  return getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 }
 
 async function finishRun(
@@ -67,7 +68,7 @@ async function finishRun(
   error?: string,
 ) {
   return withLease(testLeases.get(id)!, async () =>
-    finishClaimedRun(id, status, (await getRun(id, { userId: null })).startedAt, error),
+    finishClaimedRun(id, status, (await getRun(id, { userId: LOCAL_WORKSPACE_ID })).startedAt, error),
   );
 }
 
@@ -92,17 +93,29 @@ afterAll(() => isolated.client!.close());
 const input = { name: 'Login', url: 'https://example.com', goal: 'Verify login', tags: ['smoke'] };
 
 it('requires explicit user scopes and exposes worker reads through the internal entry', async () => {
+  const aliceWorkspace = '00000000-0000-4000-8000-00000000000a';
+  const bobWorkspace = '00000000-0000-4000-8000-00000000000b';
+
   await isolated.client!.exec(`INSERT INTO auth_users (id,name,email) VALUES
     ('scope-alice','Alice','scope-alice@example.com'),
     ('scope-bob','Bob','scope-bob@example.com') ON CONFLICT DO NOTHING`);
-  const alice = await createQueuedRun({ case: 'Alice', url: input.url }, undefined, 'scope-alice');
-  const bob = await createQueuedRun({ case: 'Bob', url: input.url }, undefined, 'scope-bob');
-  const unassigned = await createQueuedRun({ case: 'Local', url: input.url }, undefined, null);
+  await isolated.client!.exec(`INSERT INTO workspaces (id,name,kind,"ownerUserId") VALUES
+    ('${aliceWorkspace}','Alice','personal','scope-alice'),
+    ('${bobWorkspace}','Bob','personal','scope-bob') ON CONFLICT DO NOTHING`);
+  const alice = await createQueuedRun({ case: 'Alice', url: input.url }, undefined, aliceWorkspace);
+  const bob = await createQueuedRun({ case: 'Bob', url: input.url }, undefined, bobWorkspace);
+  const unassigned = await createQueuedRun(
+    { case: 'Local', url: input.url },
+    undefined,
+    LOCAL_WORKSPACE_ID,
+  );
 
-  expect((await getRun(alice.id, { userId: 'scope-alice' })).id).toBe(alice.id);
-  await expect(getRun(bob.id, { userId: 'scope-alice' })).rejects.toMatchObject({ status: 404 });
-  await expect(getRun(alice.id, { userId: null })).rejects.toMatchObject({ status: 404 });
-  expect((await getRun(unassigned.id, { userId: null })).id).toBe(unassigned.id);
+  expect((await getRun(alice.id, { userId: aliceWorkspace })).id).toBe(alice.id);
+  await expect(getRun(bob.id, { userId: aliceWorkspace })).rejects.toMatchObject({ status: 404 });
+  await expect(getRun(alice.id, { userId: LOCAL_WORKSPACE_ID })).rejects.toMatchObject({
+    status: 404,
+  });
+  expect((await getRun(unassigned.id, { userId: LOCAL_WORKSPACE_ID })).id).toBe(unassigned.id);
   expect((await getRunInternal(bob.id)).id).toBe(bob.id);
   // @ts-expect-error A missing scope must fail both typechecking and at runtime.
   await expect(getRun(alice.id)).rejects.toThrow('必须指定');
@@ -117,7 +130,9 @@ it('requires explicit user scopes and exposes worker reads through the internal 
   // @ts-expect-error Lists cannot silently select unassigned data.
   await expect(listRunPage(page)).rejects.toThrow('必须指定');
   expect((await getRunInternal(alice.id)).cancelRequested).toBe(false);
-  expect((await listRunPage(page, null)).runs.map((run) => run.id)).toEqual([unassigned.id]);
+  expect((await listRunPage(page, LOCAL_WORKSPACE_ID)).runs.map((run) => run.id)).toEqual([
+    unassigned.id,
+  ]);
 });
 
 function pendingStep(runId: string) {
@@ -137,7 +152,7 @@ function pendingStep(runId: string) {
 
 describe('PostgreSQL workspace repository', () => {
   it('serializes concurrent events across attempts and rejects stale worker writes', async () => {
-    const run = await createRun({ case: 'Events', url: input.url }, undefined, null);
+    const run = await createRun({ case: 'Events', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
     await Promise.all([appendEvent(run.id, 'First'), appendEvent(run.id, 'Second')]);
     await isolated.client!.query('UPDATE test_runs SET attempt = 2 WHERE id = $1', [run.id]);
@@ -156,7 +171,7 @@ describe('PostgreSQL workspace repository', () => {
       [2, 1],
       [3, 2],
     ]);
-    expect((await getRun(run.id, { userId: null })).events.map(({ message }) => message)).toEqual(
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).events.map(({ message }) => message)).toEqual(
       events.rows.map(({ message }) => message),
     );
     const lease = testLeases.get(run.id)!;
@@ -166,10 +181,10 @@ describe('PostgreSQL workspace repository', () => {
         appendClaimedEvent(run.id, 'Stale'),
       ),
     ).rejects.toThrow('Execution lease lost');
-    expect((await getRun(run.id, { userId: null })).events).toHaveLength(3);
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).events).toHaveLength(3);
   });
   it('stores logs separately, tolerates retries, and rejects writes by stale workers', async () => {
-    const run = await createRun({ case: 'Check', url: input.url }, undefined, null);
+    const run = await createRun({ case: 'Check', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
     const log: import('@testdog/contracts/runs/types').BrowserLog = {
       id: randomUUID(),
       at: new Date().toISOString(),
@@ -189,11 +204,11 @@ describe('PostgreSQL workspace repository', () => {
         await listBrowserLogs(
           run.id,
           new Request(`http://localhost/api/runs/${run.id}/logs?kind=all`),
-          null,
+          LOCAL_WORKSPACE_ID,
         )
       ).logs,
     ).toEqual([log]);
-    expect(await getRun(run.id, { userId: null })).not.toHaveProperty('browserLogs');
+    expect(await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).not.toHaveProperty('browserLogs');
     const rows = await isolated.client!.query<{ data: unknown }>(
       'SELECT data FROM run_browser_logs WHERE "runId" = $1',
       [run.id],
@@ -210,11 +225,11 @@ describe('PostgreSQL workspace repository', () => {
         await listBrowserLogs(
           run.id,
           new Request(`http://localhost/api/runs/${run.id}/logs?kind=all`),
-          null,
+          LOCAL_WORKSPACE_ID,
         )
       ).logs,
     ).toEqual([log]);
-    expect(await getRun(run.id, { userId: null })).not.toHaveProperty('browserLogs');
+    expect(await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).not.toHaveProperty('browserLogs');
     // Empty batches need no lease or database access, even for an unknown run.
     await appendBrowserLogs(randomUUID(), []);
   });
@@ -230,7 +245,7 @@ describe('PostgreSQL workspace repository', () => {
         tags: [' smoke '],
       } as typeof input,
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
 
     expect(saved.id).not.toBe(requestedId);
@@ -238,7 +253,7 @@ describe('PostgreSQL workspace repository', () => {
     expect(saved.goal).toBe('Verify login');
     expect(saved.tags).toEqual(['smoke']);
     expect(saved.createdAt).not.toContain('2000');
-    await expect(saveTest({ ...input, name: ' ' }, saved.id, null)).rejects.toMatchObject({
+    await expect(saveTest({ ...input, name: ' ' }, saved.id, LOCAL_WORKSPACE_ID)).rejects.toMatchObject({
       status: 400,
     });
     expect((await listTests())[0]).toEqual(saved);
@@ -250,7 +265,7 @@ describe('PostgreSQL workspace repository', () => {
     { ...input, url: 'javascript:alert(1)' },
     { ...input, tags: Array(11).fill('tag') },
   ])('rejects invalid case writes before persistence: %j', async (request) => {
-    await expect(saveTest(request, undefined, null)).rejects.toMatchObject({ status: 400 });
+    await expect(saveTest(request, undefined, LOCAL_WORKSPACE_ID)).rejects.toMatchObject({ status: 400 });
     expect(await listTests()).toHaveLength(0);
   });
   it.each([
@@ -261,18 +276,18 @@ describe('PostgreSQL workspace repository', () => {
     { case: 'Check', url: 'file:///tmp/index.html' },
     { case: 'Check', sourceRunId: '62534c46-a8eb-4991-993e-af6df14bece0' },
   ])('rejects invalid run parameters before acquiring a run: %j', async (request) => {
-    await expect(createRun(request as RunRequest, undefined, null)).rejects.toMatchObject({
+    await expect(createRun(request as RunRequest, undefined, LOCAL_WORKSPACE_ID)).rejects.toMatchObject({
       status: 400,
     });
     expect(await listRuns()).toHaveLength(0);
-    const valid = await createRun({ case: '  Check title  ', url: input.url }, undefined, null);
+    const valid = await createRun({ case: '  Check title  ', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
     expect(valid.goal).toBe('Check title');
     expect(valid.mode).toBe('record');
   });
   it('lists lightweight summaries while retaining full detail for reports and replay', async () => {
-    const test = await saveTest(input, undefined, null);
-    const run = await createRun({ testId: test.id }, undefined, null);
+    const test = await saveTest(input, undefined, LOCAL_WORKSPACE_ID);
+    const run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await insertStep(pendingStep(run.id));
     await appendEvent(run.id, 'Detailed evidence '.repeat(10000));
@@ -299,16 +314,16 @@ describe('PostgreSQL workspace repository', () => {
     ])
       expect(summary).not.toHaveProperty(field);
     expect(JSON.stringify(summary).length).toBeLessThan(1000);
-    const detail = await getRun(run.id, { userId: null });
+    const detail = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(detail.events[0].message).toHaveLength(180000);
     expect(detail.steps).toHaveLength(1);
     expect(detail.recordingSteps).toHaveLength(1);
-    await deleteTest(test.id, null);
+    await deleteTest(test.id, LOCAL_WORKSPACE_ID);
     expect((await listRuns())[0].testId).toBeUndefined();
   });
   it('keeps timeline order stable when screenshots share an elapsed time', async () => {
-    const run = await createRun({ case: 'Timeline', url: input.url }, undefined, null);
+    const run = await createRun({ case: 'Timeline', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
     const ids = [
       '00000000-0000-4000-8000-000000000003',
       '00000000-0000-4000-8000-000000000002',
@@ -334,16 +349,16 @@ describe('PostgreSQL workspace repository', () => {
     const expected = [ids[2], ids[1], ids[0]];
 
     expect(
-      (await getRun(run.id, { userId: null })).artifacts.map((artifact) => artifact.id),
+      (await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).artifacts.map((artifact) => artifact.id),
     ).toEqual(expected);
     expect(
-      (await getRun(run.id, { userId: null })).artifacts.map((artifact) => artifact.id),
+      (await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).artifacts.map((artifact) => artifact.id),
     ).toEqual(expected);
   });
   it.each(['passed', 'failed', 'cancelled'] as const)(
     'does not persist %s or interrupt steps after execution ownership changes',
     async (status) => {
-      const run = await createRun({ case: 'Ownership', url: input.url }, undefined, null);
+      const run = await createRun({ case: 'Ownership', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
       const step = pendingStep(run.id);
 
       await insertStep(step);
@@ -352,7 +367,7 @@ describe('PostgreSQL workspace repository', () => {
         run.id,
       ]);
       await expect(finishRun(run.id, status, 'Old worker result')).rejects.toThrow('lease lost');
-      const current = await getRun(run.id, { userId: null });
+      const current = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
       expect(current.status).toBe('running');
       expect(current.finishedAt).toBeUndefined();
@@ -364,7 +379,7 @@ describe('PostgreSQL workspace repository', () => {
   it.each(['finish', 'recover'] as const)(
     'rolls back %s when saving step state fails',
     async (operation) => {
-      const run = await createRun({ case: 'Atomic execution', url: input.url }, undefined, null);
+      const run = await createRun({ case: 'Atomic execution', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
       await insertStep(pendingStep(run.id));
       if (operation === 'recover')
@@ -405,46 +420,46 @@ describe('PostgreSQL workspace repository', () => {
   );
 
   it('finalizes pending steps with the run and preserves the first terminal result on retry', async () => {
-    const run = await createRun({ case: 'Interrupted run', url: input.url }, undefined, null);
+    const run = await createRun({ case: 'Interrupted run', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
     await insertStep(pendingStep(run.id));
     await finishRun(run.id, 'failed', 'Browser closed');
-    const finished = await getRun(run.id, { userId: null });
+    const finished = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(finished.status).toBe('failed');
     expect(finished.steps[0].status).toBe('failed');
     expect(finished.steps[0].finishedAt).toBe(finished.finishedAt);
     expect(finished.steps[0].error).toBe('Browser closed');
     await expect(finishRun(run.id, 'passed')).rejects.toThrow('lease lost');
-    expect(await getRun(run.id, { userId: null })).toEqual(finished);
+    expect(await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).toEqual(finished);
   });
 
   it('keeps live runs and their pending steps untouched while recovering an expired run', async () => {
-    const expired = await createRun({ case: 'Expired worker', url: input.url }, undefined, null);
+    const expired = await createRun({ case: 'Expired worker', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
     await insertStep(pendingStep(expired.id));
     await isolated.client!.query(
       'UPDATE test_runs SET "leaseUntil" = now() - interval \'2 minutes\' WHERE id = $1',
       [expired.id],
     );
-    const live = await createRun({ case: 'Live worker', url: input.url }, undefined, null);
+    const live = await createRun({ case: 'Live worker', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
     const step = pendingStep(live.id);
 
     await insertStep(step);
     await recoverLeases();
-    const current = await getRun(live.id, { userId: null });
+    const current = await getRun(live.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(current.status).toBe('running');
     expect(current.steps[0].status).toBe('running');
     expect(current.steps[0].finishedAt).toBeUndefined();
-    expect((await getRun(expired.id, { userId: null })).steps[0].status).toBe('failed');
+    expect((await getRun(expired.id, { userId: LOCAL_WORKSPACE_ID })).steps[0].status).toBe('failed');
   });
 
   it('serializes run claims and preserves execution snapshots after edit and delete', async () => {
-    const test = await saveTest(input, undefined, null);
+    const test = await saveTest(input, undefined, LOCAL_WORKSPACE_ID);
     const results = await Promise.allSettled([
-      createRun({ testId: test.id }, undefined, null),
-      createRun({ testId: test.id }, undefined, null),
+      createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID),
+      createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID),
     ]);
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
@@ -454,19 +469,19 @@ describe('PostgreSQL workspace repository', () => {
       >
     ).value;
 
-    await saveTest({ ...input, goal: 'Changed test' }, test.id, null);
-    await deleteTest(test.id, null);
-    const saved = await getRun(run.id, { userId: null });
+    await saveTest({ ...input, goal: 'Changed test' }, test.id, LOCAL_WORKSPACE_ID);
+    await deleteTest(test.id, LOCAL_WORKSPACE_ID);
+    const saved = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(saved.goal).toBe('Verify login');
     expect(saved.testId).toBeUndefined();
   });
   it('recovers an expired lease, but leaves live workers running', async () => {
-    const test = await saveTest(input, undefined, null);
-    const run = await createRun({ testId: test.id }, undefined, null);
+    const test = await saveTest(input, undefined, LOCAL_WORKSPACE_ID);
+    const run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await recoverLeases();
-    expect((await getRun(run.id, { userId: null })).status).toBe('running');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('running');
     await insertStep({
       id: randomUUID(),
       runId: run.id,
@@ -483,9 +498,9 @@ describe('PostgreSQL workspace repository', () => {
       'UPDATE test_runs SET "leaseUntil" = now() - interval \'2 minutes\'  , "startedAt" = now() - interval \'2 minutes\' WHERE id = $1',
       [run.id],
     );
-    expect((await getRun(run.id, { userId: null })).status).toBe('running');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('running');
     await recoverLeases();
-    const recovered = await getRun(run.id, { userId: null });
+    const recovered = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recovered.status).toBe('failed');
     expect(recovered.error).toContain('连接中断');
@@ -493,16 +508,16 @@ describe('PostgreSQL workspace repository', () => {
     expect(recovered.steps[0].status).toBe('failed');
     expect(recovered.steps[0].durationMs).toBeGreaterThanOrEqual(120000);
     expect(recovered.finishedAt).toBeDefined();
-    expect((await createRun({ testId: test.id }, undefined, null)).status).toBe('running');
+    expect((await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID)).status).toBe('running');
   });
   it('stores cancellation intent and rejects replay of an incomplete recording', async () => {
-    const run = await createRun({ case: 'Check title', url: input.url }, undefined, null);
+    const run = await createRun({ case: 'Check title', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
-    await requestCancellation(run.id, null);
-    expect((await getRun(run.id, { userId: null })).cancelRequested).toBe(true);
+    await requestCancellation(run.id, LOCAL_WORKSPACE_ID);
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).cancelRequested).toBe(true);
     await finishRun(run.id, 'cancelled');
     await expect(
-      createRun({ mode: 'replay', sourceRunId: run.id }, undefined, null),
+      createRun({ mode: 'replay', sourceRunId: run.id }, undefined, LOCAL_WORKSPACE_ID),
     ).rejects.toThrow('请重新录制');
   });
 });
@@ -530,24 +545,24 @@ it('preserves the authored plan snapshot after the case is updated', async () =>
       plan,
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
-  const first = await createQueuedRun({ testId: saved.id }, undefined, null);
+  const first = await createQueuedRun({ testId: saved.id }, undefined, LOCAL_WORKSPACE_ID);
 
   expect(first.plan).toEqual(plan);
   await saveTest(
     { ...saved, target: saved.target ?? undefined, goal: '修改文本', plan: null },
     saved.id,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
-  expect((await getRun(first.id, { userId: null }))?.plan).toEqual(plan);
+  expect((await getRun(first.id, { userId: LOCAL_WORKSPACE_ID }))?.plan).toEqual(plan);
 });
 
 it('uses the validated target URL for new cases and native temporary runs', async () => {
   const saved = await saveTest(
     { ...input, url: '  https://example.com/trimmed  ' },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   expect(saved.url).toBe('https://example.com/trimmed');
@@ -563,7 +578,7 @@ it('uses the validated target URL for new cases and native temporary runs', asyn
       },
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   expect(native.url).toBe('');
@@ -574,7 +589,7 @@ it('commits an automatic issue when a failed run is finalized', async () => {
   const { issues, issueOccurrences } = await import('@testdog/server/db/schema');
   const { db } = await import('@testdog/server/db');
   const { eq } = await import('drizzle-orm');
-  const run = await createRun({ case: '验证金额', url: input.url }, undefined, null);
+  const run = await createRun({ case: '验证金额', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
   await insertStep({
     ...pendingStep(run.id),
@@ -611,7 +626,7 @@ it('freezes per-platform target overrides without modifying the case', async () 
       goal: 'Fill Ada and submit',
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
   const first = await createQueuedRun(
     {
@@ -623,7 +638,7 @@ it('freezes per-platform target overrides without modifying the case', async () 
       },
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
   const second = await createQueuedRun(
     {
@@ -635,7 +650,7 @@ it('freezes per-platform target overrides without modifying the case', async () 
       },
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   expect(first.url).toBe('');
@@ -650,23 +665,23 @@ it('freezes per-platform target overrides without modifying the case', async () 
       },
     },
     saved.id,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
-  expect((await getRun(first.id, { userId: null })).targetSnapshot).toEqual(first.targetSnapshot);
-  expect((await getRun(second.id, { userId: null })).targetSnapshot).toEqual(second.targetSnapshot);
+  expect((await getRun(first.id, { userId: LOCAL_WORKSPACE_ID })).targetSnapshot).toEqual(first.targetSnapshot);
+  expect((await getRun(second.id, { userId: LOCAL_WORKSPACE_ID })).targetSnapshot).toEqual(second.targetSnapshot);
 });
 
 it('commits cancellation, evidence completeness and error code together at finalization', async () => {
-  const run = await createRun({ case: 'Cancel while archiving', url: input.url }, undefined, null);
+  const run = await createRun({ case: 'Cancel while archiving', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
-  await requestCancellation(run.id, null);
+  await requestCancellation(run.id, LOCAL_WORKSPACE_ID);
   await withLease(testLeases.get(run.id)!, () =>
     completeClaimedRun(run.id, 'failed', run.startedAt, 'archive failed', {
       evidenceComplete: false,
       errorCode: 'FINALIZATION_FAILED',
     }),
   );
-  expect(await getRun(run.id, { userId: null })).toMatchObject({
+  expect(await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).toMatchObject({
     status: 'cancelled',
     errorCode: 'CANCELLED',
     evidenceComplete: false,
@@ -688,8 +703,8 @@ it('freezes the replay plan and ordered steps when submitted', async () => {
       },
     },
   };
-  const saved = await saveTest({ ...input, plan }, undefined, null);
-  const source = await createRun({ testId: saved.id }, undefined, null);
+  const saved = await saveTest({ ...input, plan }, undefined, LOCAL_WORKSPACE_ID);
+  const source = await createRun({ testId: saved.id }, undefined, LOCAL_WORKSPACE_ID);
   const step = { ...pendingStep(source.id), status: 'passed' as const };
 
   await insertStep(step);
@@ -698,8 +713,8 @@ it('freezes the replay plan and ordered steps when submitted', async () => {
     JSON.stringify({ browserVersion: 'recorded-version' }),
     source.id,
   ]);
-  const recorded = await getRun(source.id, { userId: null });
-  const replay = await createQueuedRun({ mode: 'replay', sourceRunId: source.id }, undefined, null);
+  const recorded = await getRun(source.id, { userId: LOCAL_WORKSPACE_ID });
+  const replay = await createQueuedRun({ mode: 'replay', sourceRunId: source.id }, undefined, LOCAL_WORKSPACE_ID);
 
   expect(replay.plan).toEqual(recorded.plan);
   expect(replay.recordingSteps).toEqual(recorded.steps.map(recordingOperation));
@@ -717,13 +732,13 @@ it('freezes the replay plan and ordered steps when submitted', async () => {
     '修改后的动作',
     source.id,
   ]);
-  const frozen = await getRun(replay.id, { userId: null });
+  const frozen = await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID });
 
   expect(frozen.plan).toEqual(plan);
   expect(frozen.recordingSteps).toEqual(recorded.steps.map(recordingOperation));
   expect(frozen.replayEnvironmentSnapshot).toEqual(recorded.environmentSnapshot);
   await isolated.client!.query('DELETE FROM test_runs WHERE id = $1', [source.id]);
-  const detached = await getRun(replay.id, { userId: null });
+  const detached = await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID });
 
   expect(detached.sourceRunId).toBeUndefined();
   expect(detached.replayEnvironmentSnapshot).toEqual({ browserVersion: 'recorded-version' });

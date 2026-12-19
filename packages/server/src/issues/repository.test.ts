@@ -37,7 +37,9 @@ import {
   runSteps,
   runArtifacts,
   realtimeOutbox,
+  workspaces,
 } from '@testdog/server/db/schema';
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { eq } from 'drizzle-orm';
 import {
   createIssue,
@@ -57,22 +59,32 @@ import {
   DELETE as deleteEndpoint,
 } from '../../../../apps/web/src/app/api/issues/[id]/route';
 
+const aliceWorkspace = '00000000-0000-4000-8000-00000000000a';
+const bobWorkspace = '00000000-0000-4000-8000-00000000000b';
+
 beforeEach(async () => {
   await isolated.client!.exec(
     'TRUNCATE auth_users, test_cases, test_runs, issues, submission_requests CASCADE',
   );
   await db.insert(authUsers).values([
-    { id: 'alice', name: 'Alice', email: 'alice@example.com' },
-    { id: 'bob', name: 'Bob', email: 'bob@example.com' },
+    { id: aliceWorkspace, name: 'Alice', email: 'alice@example.com' },
+    { id: bobWorkspace, name: 'Bob', email: 'bob@example.com' },
   ]);
+  await db
+    .insert(workspaces)
+    .values([
+      { id: aliceWorkspace, name: 'Alice', kind: 'personal', ownerUserId: aliceWorkspace },
+      { id: bobWorkspace, name: 'Bob', kind: 'personal', ownerUserId: bobWorkspace },
+    ])
+    .onConflictDoNothing();
 });
 afterAll(() => isolated.client!.close());
 
-async function fixture(userId = 'alice') {
+async function fixture(workspaceId = aliceWorkspace) {
   const [test] = await db
     .insert(testCases)
     .values({
-      userId,
+      workspaceId,
       name: '订单',
       goal: '确认金额',
       target: defaultWebTarget('https://example.com'),
@@ -95,7 +107,7 @@ async function fixture(userId = 'alice') {
   const [run] = await db
     .insert(testRuns)
     .values({
-      userId,
+      workspaceId,
       testId: test.id,
       name: test.name,
       goal: test.goal,
@@ -147,7 +159,7 @@ async function fromFixture(source: Awaited<ReturnType<typeof fixture>>) {
         title: '金额错误',
         source: { runId: source.run.id, stepId: source.step.id },
       }),
-      'alice',
+      aliceWorkspace,
       tx,
     ),
   );
@@ -156,8 +168,8 @@ async function fromFixture(source: Awaited<ReturnType<typeof fixture>>) {
 it('creates immutable evidence snapshots and rejects foreign executions or mismatched steps atomically', async () => {
   const source = await fixture();
   const issue = await fromFixture(source);
-  const foreign = await fixture('bob');
-  const detail = await getIssue(issue.id, 'alice');
+  const foreign = await fixture(bobWorkspace);
+  const detail = await getIssue(issue.id, aliceWorkspace);
 
   expect(detail.occurrences[0].snapshot).toMatchObject({
     name: '订单',
@@ -166,11 +178,11 @@ it('creates immutable evidence snapshots and rejects foreign executions or misma
   });
   expect(JSON.stringify(detail)).not.toContain('/private/evidence.png');
   await db.update(testCases).set({ name: '新名称' }).where(eq(testCases.id, source.test.id));
-  expect((await getIssue(issue.id, 'alice')).occurrences[0].snapshot.name).toBe('订单');
-  await expect(getIssue(issue.id, 'bob')).rejects.toMatchObject({ status: 404 });
+  expect((await getIssue(issue.id, aliceWorkspace)).occurrences[0].snapshot.name).toBe('订单');
+  await expect(getIssue(issue.id, bobWorkspace)).rejects.toMatchObject({ status: 404 });
   await expect(fromFixture(foreign)).rejects.toMatchObject({ status: 404 });
   await expect(
-    linkOccurrence(issue.id, { runId: source.run.id, stepId: foreign.step.id }, 'alice'),
+    linkOccurrence(issue.id, { runId: source.run.id, stepId: foreign.step.id }, aliceWorkspace),
   ).rejects.toMatchObject({ status: 404 });
   expect(await db.select().from(issues)).toHaveLength(1);
   expect(await db.select().from(issueOccurrences)).toHaveLength(1);
@@ -200,7 +212,7 @@ it.each(['web', 'ios'] as const)(
     await db.update(testRuns).set({ targetSnapshot: target }).where(eq(testRuns.id, source.run.id));
     const issue = await fromFixture(source);
 
-    expect((await getIssue(issue.id, 'alice')).occurrences[0].snapshot.url).toBe(
+    expect((await getIssue(issue.id, aliceWorkspace)).occurrences[0].snapshot.url).toBe(
       platform === 'web' ? target.url : '',
     );
   },
@@ -210,29 +222,29 @@ it('deduplicates links, validates closure and rejects stale updates', async () =
   const source = await fixture();
   const issue = await fromFixture(source);
 
-  await linkOccurrence(issue.id, { runId: source.run.id, stepId: source.step.id }, 'alice');
-  await linkOccurrence(issue.id, { runId: source.run.id }, 'alice');
-  await linkOccurrence(issue.id, { runId: source.run.id }, 'alice');
+  await linkOccurrence(issue.id, { runId: source.run.id, stepId: source.step.id }, aliceWorkspace);
+  await linkOccurrence(issue.id, { runId: source.run.id }, aliceWorkspace);
+  await linkOccurrence(issue.id, { runId: source.run.id }, aliceWorkspace);
   expect(await db.select().from(issueOccurrences)).toHaveLength(2);
-  const current = (await getIssue(issue.id, 'alice')).issue;
+  const current = (await getIssue(issue.id, aliceWorkspace)).issue;
 
   await expect(
-    updateIssue(issue.id, { version: current.version, status: 'closed' }, 'alice'),
+    updateIssue(issue.id, { version: current.version, status: 'closed' }, aliceWorkspace),
   ).rejects.toThrow('关闭原因');
   const closed = await updateIssue(
     issue.id,
     { version: current.version, status: 'closed', closeReason: 'fixed' },
-    'alice',
+    aliceWorkspace,
   );
 
   await expect(
-    updateIssue(issue.id, { version: current.version, title: '旧页面操作' }, 'alice'),
+    updateIssue(issue.id, { version: current.version, title: '旧页面操作' }, aliceWorkspace),
   ).rejects.toMatchObject({ status: 409 });
-  expect((await getIssue(issue.id, 'alice')).issue.title).toBe(issue.title);
+  expect((await getIssue(issue.id, aliceWorkspace)).issue.title).toBe(issue.title);
   const reopened = await updateIssue(
     issue.id,
     { version: closed.version, status: 'open' },
-    'alice',
+    aliceWorkspace,
   );
 
   expect(reopened.closeReason).toBeNull();
@@ -242,46 +254,46 @@ it('isolates searchable paginated lists and rejects invalid filters', async () =
   const source = await fixture();
   const issue = await fromFixture(source);
 
-  await db.transaction((tx) => createIssue(issueInput.parse({ title: 'Bob issue' }), 'bob', tx));
+  await db.transaction((tx) => createIssue(issueInput.parse({ title: 'Bob issue' }), bobWorkspace, tx));
   await db.transaction((tx) =>
-    createIssue(issueInput.parse({ title: 'Second issue' }), 'alice', tx),
+    createIssue(issueInput.parse({ title: 'Second issue' }), aliceWorkspace, tx),
   );
   const page = { limit: 1, q: '', status: 'all', cursor: undefined };
-  const first = await listIssues(page, 'alice');
+  const first = await listIssues(page, aliceWorkspace);
 
   expect(first.issues).toHaveLength(1);
   expect(first.nextCursor).toBeTruthy();
   const cursor = JSON.parse(Buffer.from(first.nextCursor!, 'base64url').toString());
-  const second = await listIssues({ ...page, cursor }, 'alice');
+  const second = await listIssues({ ...page, cursor }, aliceWorkspace);
 
   expect(second.issues[0].id).toBe(issue.id);
   expect(second.nextCursor).toBeNull();
-  expect((await listIssues({ ...page, q: '金额' }, 'alice')).issues[0].id).toBe(issue.id);
-  expect((await listIssues({ ...page, q: 'Bob' }, 'alice')).issues).toEqual([]);
-  await expect(listIssues({ ...page, status: '__proto__' }, 'alice')).rejects.toThrow('状态无效');
+  expect((await listIssues({ ...page, q: '金额' }, aliceWorkspace)).issues[0].id).toBe(issue.id);
+  expect((await listIssues({ ...page, q: 'Bob' }, aliceWorkspace)).issues).toEqual([]);
+  await expect(listIssues({ ...page, status: '__proto__' }, aliceWorkspace)).rejects.toThrow('状态无效');
 });
 
 it('creates verification and queue entry together and reports unexecuted targets as inconclusive', async () => {
   const source = await fixture();
   const issue = await fromFixture(source);
-  const occurrence = (await getIssue(issue.id, 'alice')).occurrences[0];
+  const occurrence = (await getIssue(issue.id, aliceWorkspace)).occurrences[0];
   const run = await db.transaction((tx) =>
-    startVerification(issue.id, { occurrenceId: occurrence.id }, 'alice', tx),
+    startVerification(issue.id, { occurrenceId: occurrence.id }, aliceWorkspace, tx),
   );
 
   expect(run.status).toBe('queued');
-  expect((await getIssue(issue.id, 'alice')).issue.status).toBe('pending_verification');
+  expect((await getIssue(issue.id, aliceWorkspace)).issue.status).toBe('pending_verification');
   await expect(
     db.transaction((tx) =>
-      startVerification(issue.id, { occurrenceId: occurrence.id }, 'alice', tx),
+      startVerification(issue.id, { occurrenceId: occurrence.id }, aliceWorkspace, tx),
     ),
   ).rejects.toMatchObject({ status: 409 });
   await db.update(testRuns).set({ status: 'passed' }).where(eq(testRuns.id, run.id));
-  expect((await getIssue(issue.id, 'alice')).verifications[0].outcome).toBe('inconclusive');
+  expect((await getIssue(issue.id, aliceWorkspace)).verifications[0].outcome).toBe('inconclusive');
   await db
     .insert(runSteps)
     .values({ ...source.step, id: randomUUID(), runId: run.id, status: 'passed', error: null });
-  const verified = await getIssue(issue.id, 'alice');
+  const verified = await getIssue(issue.id, aliceWorkspace);
 
   expect(verified.verifications[0].outcome).toBe('passed');
   expect(verified.issue.status).toBe('pending_verification');
@@ -290,7 +302,7 @@ it('creates verification and queue entry together and reports unexecuted targets
 
   await expect(
     db.transaction((tx) =>
-      startVerification(issue.id, { occurrenceId: occurrence.id }, 'alice', tx),
+      startVerification(issue.id, { occurrenceId: occurrence.id }, aliceWorkspace, tx),
     ),
   ).rejects.toThrow('用例不存在');
   expect(await db.select().from(testRuns)).toHaveLength(count);
@@ -301,7 +313,7 @@ it('enforces authentication, ownership, input validation and idempotency through
   const source = await fixture();
   const key = randomUUID();
   const body = { title: 'API issue', source: { runId: source.run.id, stepId: source.step.id } };
-  const request = (user = 'alice', payload = body) =>
+  const request = (user = aliceWorkspace, payload = body) =>
     new Request('http://localhost/api/issues', {
       method: 'POST',
       headers: {
@@ -313,25 +325,25 @@ it('enforces authentication, ownership, input validation and idempotency through
     });
 
   expect((await createEndpoint(request(''))).status).toBe(401);
-  expect((await createEndpoint(request('bob'))).status).toBe(404);
+  expect((await createEndpoint(request(bobWorkspace))).status).toBe(404);
   const response = await createEndpoint(request());
   const { issue } = await response.json();
 
   expect(response.status).toBe(201);
   expect(issue).not.toHaveProperty('category');
   expect((await (await createEndpoint(request())).json()).issue.id).toBe(issue.id);
-  expect((await createEndpoint(request('alice', { ...body, title: 'changed' }))).status).toBe(409);
+  expect((await createEndpoint(request(aliceWorkspace, { ...body, title: 'changed' }))).status).toBe(409);
   const context = { params: Promise.resolve({ id: issue.id }) };
 
   expect(
     (
       await detailEndpoint(
-        new Request('http://localhost', { headers: { 'test-user': 'bob' } }),
+        new Request('http://localhost', { headers: { 'test-user': bobWorkspace } }),
         context,
       )
     ).status,
   ).toBe(404);
-  const beforeUpdate = await getIssue(issue.id, 'alice');
+  const beforeUpdate = await getIssue(issue.id, aliceWorkspace);
 
   expect(beforeUpdate).not.toHaveProperty('events');
   expect(beforeUpdate.issue).not.toHaveProperty('description');
@@ -339,7 +351,7 @@ it('enforces authentication, ownership, input validation and idempotency through
     const response = await updateEndpoint(
       new Request(`http://localhost/api/issues/${issue.id}`, {
         method: 'PATCH',
-        headers: { 'test-user': 'alice', 'Content-Type': 'application/json' },
+        headers: { 'test-user': aliceWorkspace, 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: beforeUpdate.issue.version, [field]: '已移除的字段' }),
       }),
       context,
@@ -348,14 +360,14 @@ it('enforces authentication, ownership, input validation and idempotency through
     expect(response.status).toBe(400);
   }
 
-  expect((await getIssue(issue.id, 'alice')).issue.version).toBe(beforeUpdate.issue.version);
+  expect((await getIssue(issue.id, aliceWorkspace)).issue.version).toBe(beforeUpdate.issue.version);
   const occurrence = beforeUpdate.occurrences[0];
   const verifyKey = randomUUID();
   const verifyRequest = () =>
     new Request(`http://localhost/api/issues/${issue.id}/verifications`, {
       method: 'POST',
       headers: {
-        'test-user': 'alice',
+        'test-user': aliceWorkspace,
         'Content-Type': 'application/json',
         'Idempotency-Key': verifyKey,
       },
@@ -376,9 +388,9 @@ it('automatically creates an issue with evidence, deduplicates repeated calls an
   await db.transaction((tx) => createIssuesForFailedRun(source.run.id, tx));
   const [created] = await db.select().from(issues);
 
-  expect(created).toMatchObject({ userId: 'alice', status: 'open' });
+  expect(created).toMatchObject({ workspaceId: aliceWorkspace, status: 'open' });
   expect(await db.select().from(issues)).toHaveLength(1);
-  const detail = await getIssue(created.id, 'alice');
+  const detail = await getIssue(created.id, aliceWorkspace);
 
   expect(detail.occurrences).toHaveLength(1);
   expect(detail.occurrences[0].snapshot).toMatchObject({
@@ -390,7 +402,7 @@ it('automatically creates an issue with evidence, deduplicates repeated calls an
   const [repeat] = await db
     .insert(testRuns)
     .values({
-      userId: 'alice',
+      workspaceId: aliceWorkspace,
       testId: source.test.id,
       name: source.run.name,
       goal: source.run.goal,
@@ -402,8 +414,8 @@ it('automatically creates an issue with evidence, deduplicates repeated calls an
   await db.insert(runSteps).values({ ...source.step, id: randomUUID(), runId: repeat.id });
   await db.transaction((tx) => createIssuesForFailedRun(repeat.id, tx));
   expect(await db.select().from(issues)).toHaveLength(1);
-  expect((await getIssue(created.id, 'alice')).occurrences).toHaveLength(2);
-  const page = await listIssues({ limit: 50, q: '', status: 'all', cursor: undefined }, 'alice', {
+  expect((await getIssue(created.id, aliceWorkspace)).occurrences).toHaveLength(2);
+  const page = await listIssues({ limit: 50, q: '', status: 'all', cursor: undefined }, aliceWorkspace, {
     sort: 'last_seen',
     platform: 'web',
     days: 1,
@@ -412,7 +424,7 @@ it('automatically creates an issue with evidence, deduplicates repeated calls an
   expect(page.issues[0]).toMatchObject({ runCount: 2, latestOccurrence: { runId: repeat.id } });
   const originalRunPage = await listIssues(
     { limit: 50, q: '', status: 'all', cursor: undefined },
-    'alice',
+    aliceWorkspace,
     { runId: source.run.id },
   );
 
@@ -421,7 +433,7 @@ it('automatically creates an issue with evidence, deduplicates repeated calls an
   expect(originalRunPage.issues[0].runOccurrences?.[0].runId).toBe(source.run.id);
   expect(
     (
-      await listIssues({ limit: 50, q: '', status: 'all', cursor: undefined }, 'alice', {
+      await listIssues({ limit: 50, q: '', status: 'all', cursor: undefined }, aliceWorkspace, {
         platform: 'android',
       })
     ).issues,
@@ -462,11 +474,11 @@ it('ignores successful and cancelled runs, creates execution failures, and respe
   await db.transaction((tx) => createIssuesForFailedRun(source.run.id, tx));
   const [created] = await db.select().from(issues);
 
-  await updateIssue(created.id, { version: 1, status: 'closed', closeReason: 'fixed' }, 'alice');
+  await updateIssue(created.id, { version: 1, status: 'closed', closeReason: 'fixed' }, aliceWorkspace);
   const [repeat] = await db
     .insert(testRuns)
     .values({
-      userId: 'alice',
+      workspaceId: aliceWorkspace,
       testId: source.test.id,
       name: source.run.name,
       goal: source.run.goal,
@@ -478,16 +490,16 @@ it('ignores successful and cancelled runs, creates execution failures, and respe
   await db.insert(runSteps).values({ ...source.step, id: randomUUID(), runId: repeat.id });
   await db.transaction((tx) => createIssuesForFailedRun(repeat.id, tx));
   expect(await db.select().from(issues)).toHaveLength(2);
-  const foreign = await fixture('bob');
+  const foreign = await fixture(bobWorkspace);
 
   await db.transaction((tx) => createIssuesForFailedRun(foreign.run.id, tx));
   expect(
-    (await listIssues({ limit: 50, q: '', status: 'all', cursor: undefined }, 'bob')).issues,
+    (await listIssues({ limit: 50, q: '', status: 'all', cursor: undefined }, bobWorkspace)).issues,
   ).toHaveLength(1);
   const [infra] = await db
     .insert(testRuns)
     .values({
-      userId: 'alice',
+      workspaceId: aliceWorkspace,
       name: '设备启动',
       goal: '启动应用',
       targetSnapshot: {
@@ -506,16 +518,16 @@ it('ignores successful and cancelled runs, creates execution failures, and respe
   const [infraIssue] = (await db.select().from(issues)).filter((item) => item.title === '设备启动');
 
   expect(infraIssue).toMatchObject({ status: 'open', severity: 'medium' });
-  expect((await getIssue(infraIssue.id, 'alice')).occurrences[0].stepId).toBeNull();
+  expect((await getIssue(infraIssue.id, aliceWorkspace)).occurrences[0].stepId).toBeNull();
 });
 
 it('deletes only the owned issue and its links while preserving runs, evidence and other issues', async () => {
   const source = await fixture();
   const issue = await fromFixture(source);
   const other = await fromFixture(source);
-  const detail = await getIssue(issue.id, 'alice');
+  const detail = await getIssue(issue.id, aliceWorkspace);
   const verificationRun = await db.transaction((tx) =>
-    startVerification(issue.id, { occurrenceId: detail.occurrences[0].id }, 'alice', tx),
+    startVerification(issue.id, { occurrenceId: detail.occurrences[0].id }, aliceWorkspace, tx),
   );
   const evidence = await db.select().from(runArtifacts);
   const steps = await db.select().from(runSteps);
@@ -528,18 +540,18 @@ it('deletes only the owned issue and its links while preserving runs, evidence a
     });
 
   expect((await deleteEndpoint(request(), context)).status).toBe(401);
-  expect((await deleteEndpoint(request('bob'), context)).status).toBe(404);
+  expect((await deleteEndpoint(request(bobWorkspace), context)).status).toBe(404);
   expect(
-    (await deleteEndpoint(request('alice'), { params: Promise.resolve({ id: 'invalid' }) })).status,
+    (await deleteEndpoint(request(aliceWorkspace), { params: Promise.resolve({ id: 'invalid' }) })).status,
   ).toBe(404);
-  await expect(deleteIssue(issue.id, null)).rejects.toMatchObject({ status: 404 });
-  expect((await getIssue(issue.id, 'alice')).verifications).toHaveLength(1);
+  await expect(deleteIssue(issue.id, LOCAL_WORKSPACE_ID)).rejects.toMatchObject({ status: 404 });
+  expect((await getIssue(issue.id, aliceWorkspace)).verifications).toHaveLength(1);
   await db.delete(realtimeOutbox);
-  const response = await deleteEndpoint(request('alice'), context);
+  const response = await deleteEndpoint(request(aliceWorkspace), context);
 
   expect(response.status).toBe(200);
-  await expect(getIssue(issue.id, 'alice')).rejects.toMatchObject({ status: 404 });
-  expect((await getIssue(other.id, 'alice')).occurrences).toHaveLength(1);
+  await expect(getIssue(issue.id, aliceWorkspace)).rejects.toMatchObject({ status: 404 });
+  expect((await getIssue(other.id, aliceWorkspace)).occurrences).toHaveLength(1);
   expect(await db.select().from(issueOccurrences)).toHaveLength(1);
   expect(await db.select().from(issueVerifications)).toHaveLength(0);
   expect(await db.select().from(runArtifacts)).toEqual(evidence);
@@ -553,6 +565,6 @@ it('deletes only the owned issue and its links while preserving runs, evidence a
   expect(new Set(notifications.map((item) => item.runId))).toEqual(
     new Set([null, source.run.id, verificationRun.id]),
   );
-  expect(notifications.every((item) => item.userId === 'alice')).toBe(true);
-  expect((await deleteEndpoint(request('alice'), context)).status).toBe(404);
+  expect(notifications.every((item) => item.workspaceId === aliceWorkspace)).toBe(true);
+  expect((await deleteEndpoint(request(aliceWorkspace), context)).status).toBe(404);
 });

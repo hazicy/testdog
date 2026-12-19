@@ -26,7 +26,13 @@ vi.mock('@/server/shared/auth', () => ({
   },
 }));
 import { db } from '@testdog/server/db';
-import { authUsers, browserProviderIntegrations, testRuns } from '@testdog/server/db/schema';
+import {
+  authUsers,
+  browserProviderIntegrations,
+  testRuns,
+  workspaces,
+} from '@testdog/server/db/schema';
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { eq } from 'drizzle-orm';
 import { decryptSecret } from '@testdog/server/infrastructure/secrets';
 import {
@@ -49,6 +55,9 @@ const input = {
   token: 'secret-token',
 };
 
+const aliceWorkspace = '00000000-0000-4000-8000-00000000000a';
+const bobWorkspace = '00000000-0000-4000-8000-00000000000b';
+
 beforeEach(async () => {
   vi.stubEnv('TESTDOG_INTEGRATION_SECRET', 'browser-provider-test-secret-at-least-32-characters');
   await isolated.client!.exec(
@@ -58,6 +67,14 @@ beforeEach(async () => {
     { id: 'alice', name: 'Alice', email: 'alice@example.com' },
     { id: 'bob', name: 'Bob', email: 'bob@example.com' },
   ]);
+  await db
+    .insert(workspaces)
+    .values([
+      { id: LOCAL_WORKSPACE_ID, name: 'Local', kind: 'personal' },
+      { id: aliceWorkspace, name: 'Alice', kind: 'personal', ownerUserId: 'alice' },
+      { id: bobWorkspace, name: 'Bob', kind: 'personal', ownerUserId: 'bob' },
+    ])
+    .onConflictDoNothing();
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
@@ -66,7 +83,7 @@ afterAll(async () => {
 
 describe('browser provider configuration', () => {
   it('encrypts credentials, returns only status, preserves blank values and supports clearing embedded tokens', async () => {
-    const saved = await saveBrowserProvider('browserless', input, 'alice');
+    const saved = await saveBrowserProvider('browserless', input, aliceWorkspace);
 
     expect(saved).toMatchObject({
       version: 1,
@@ -79,31 +96,37 @@ describe('browser provider configuration', () => {
     const [row] = await db.select().from(browserProviderIntegrations);
 
     expect(row.encryptedConfig).not.toContain('secret-token');
-    expect(decryptSecret(row.encryptedConfig, 'alice', 'browserless')).toEqual({
+    expect(decryptSecret(row.encryptedConfig, aliceWorkspace, 'browserless')).toEqual({
       endpoint: 'wss://example.com/chromium/playwright',
       token: 'secret-token',
     });
-    await saveBrowserProvider('browserless', { version: 1, enabled: false }, 'alice');
-    expect((await savedBrowserProvider('browserless', 'alice')).config).toMatchObject({
+    await saveBrowserProvider('browserless', { version: 1, enabled: false }, aliceWorkspace);
+    expect((await savedBrowserProvider('browserless', aliceWorkspace)).config).toMatchObject({
       token: 'secret-token',
     });
     const cleared = await saveBrowserProvider(
       'browserless',
       { version: 2, enabled: true, clearToken: true },
-      'alice',
+      aliceWorkspace,
     );
 
     expect(cleared.hasCredentials).toBe(false);
-    expect((await savedBrowserProvider('browserless', 'alice')).config).not.toHaveProperty('token');
+    expect((await savedBrowserProvider('browserless', aliceWorkspace)).config).not.toHaveProperty(
+      'token',
+    );
   });
   it('isolates users and local unassigned configuration and resolves the persisted run owner', async () => {
-    await saveBrowserProvider('browserless', input, 'alice');
-    await saveBrowserProvider('browserless', { ...input, token: 'local-token' }, null);
-    expect((await readBrowserProviders('bob'))[0].configured).toBe(false);
+    await saveBrowserProvider('browserless', input, aliceWorkspace);
+    await saveBrowserProvider(
+      'browserless',
+      { ...input, token: 'local-token' },
+      LOCAL_WORKSPACE_ID,
+    );
+    expect((await readBrowserProviders(bobWorkspace))[0].configured).toBe(false);
     const [run] = await db
       .insert(testRuns)
       .values({
-        userId: 'alice',
+        workspaceId: aliceWorkspace,
         name: 'run',
         goal: 'test',
         targetSnapshot: defaultWebTarget('https://example.com'),
@@ -115,16 +138,16 @@ describe('browser provider configuration', () => {
       token: 'secret-token',
     });
     expect(await browserProviderForRun(run.id, 'webkit')).toBeUndefined();
-    await db.update(testRuns).set({ userId: 'bob' }).where(eq(testRuns.id, run.id));
+    await db.update(testRuns).set({ workspaceId: bobWorkspace }).where(eq(testRuns.id, run.id));
     expect(await browserProviderForRun(run.id, 'chromium')).toBeUndefined();
-    await expect(savedBrowserProvider('browserless', 'bob')).rejects.toThrow('请先保存');
+    await expect(savedBrowserProvider('browserless', bobWorkspace)).rejects.toThrow('请先保存');
     await expect(
       browserProviderForRun('00000000-0000-4000-8000-000000000000', 'chromium'),
     ).rejects.toThrow('执行记录不存在');
   });
   it('rejects stale versions and invalid endpoints and handles unknown providers', async () => {
-    await saveBrowserProvider('browserless', input, 'alice');
-    await expect(saveBrowserProvider('browserless', input, 'alice')).rejects.toMatchObject({
+    await saveBrowserProvider('browserless', input, aliceWorkspace);
+    await expect(saveBrowserProvider('browserless', input, aliceWorkspace)).rejects.toMatchObject({
       status: 409,
     });
     for (const endpoint of [
@@ -134,27 +157,27 @@ describe('browser provider configuration', () => {
       'wss://example.com/webkit/playwright',
     ]) {
       await expect(
-        saveBrowserProvider('browserless', { ...input, version: 1, endpoint }, 'alice'),
+        saveBrowserProvider('browserless', { ...input, version: 1, endpoint }, aliceWorkspace),
       ).rejects.toThrow('配置无效');
     }
 
-    await expect(saveBrowserProvider('unknown', input, 'alice')).rejects.toMatchObject({
+    await expect(saveBrowserProvider('unknown', input, aliceWorkspace)).rejects.toMatchObject({
       status: 404,
     });
   });
   it('fails visibly for unreadable enabled configurations and allows full replacement', async () => {
-    await saveBrowserProvider('browserless', input, 'alice');
+    await saveBrowserProvider('browserless', input, aliceWorkspace);
     await db.update(browserProviderIntegrations).set({ encryptedConfig: 'corrupt' });
-    expect((await readBrowserProviders('alice'))[0]).toMatchObject({
+    expect((await readBrowserProviders(aliceWorkspace))[0]).toMatchObject({
       configured: false,
       configurationError: expect.any(String),
     });
-    await expect(savedBrowserProvider('browserless', 'alice')).rejects.toThrow('无法解密');
+    await expect(savedBrowserProvider('browserless', aliceWorkspace)).rejects.toThrow('无法解密');
     await expect(
-      saveBrowserProvider('browserless', { version: 1, enabled: true }, 'alice'),
+      saveBrowserProvider('browserless', { version: 1, enabled: true }, aliceWorkspace),
     ).rejects.toThrow('完整配置');
     expect(
-      await saveBrowserProvider('browserless', { ...input, version: 1 }, 'alice'),
+      await saveBrowserProvider('browserless', { ...input, version: 1 }, aliceWorkspace),
     ).toMatchObject({ configured: true });
   });
   it('switches active providers through the generic store without changing runtime code', async () => {
@@ -167,9 +190,9 @@ describe('browser provider configuration', () => {
       adapter: { ...browserlessProvider, id: 'test-provider' },
     });
     try {
-      await saveBrowserProvider('browserless', input, 'alice');
-      await saveBrowserProvider('test-provider', input, 'alice');
-      const results = await readBrowserProviders('alice');
+      await saveBrowserProvider('browserless', input, aliceWorkspace);
+      await saveBrowserProvider('test-provider', input, aliceWorkspace);
+      const results = await readBrowserProviders(aliceWorkspace);
 
       expect(results.find((row) => row.provider === 'browserless')).toMatchObject({
         enabled: false,
@@ -183,7 +206,7 @@ describe('browser provider configuration', () => {
         .from(browserProviderIntegrations)
         .where(eq(browserProviderIntegrations.provider, 'test-provider'));
 
-      expect(() => decryptSecret(row.encryptedConfig, 'alice', 'browserless')).toThrow();
+      expect(() => decryptSecret(row.encryptedConfig, aliceWorkspace, 'browserless')).toThrow();
     } finally {
       definitions.pop();
     }
@@ -204,7 +227,7 @@ describe('browser provider configuration', () => {
     const response = await PUT(
       new Request('http://localhost/api/integrations/browser-providers/browserless', {
         method: 'PUT',
-        headers: { 'test-user': 'alice', 'Content-Type': 'application/json' },
+        headers: { 'test-user': aliceWorkspace, 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       }),
       { params: Promise.resolve({ provider: 'browserless' }) },
@@ -216,6 +239,6 @@ describe('browser provider configuration', () => {
     });
     const [row] = await db.select().from(browserProviderIntegrations);
 
-    expect(row.userId).toBe('alice');
+    expect(row.workspaceId).toBe(aliceWorkspace);
   });
 });

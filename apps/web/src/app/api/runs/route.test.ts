@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   client: undefined as import('@electric-sql/pglite').PGlite | undefined,
 }));
 
-vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => null }));
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
+vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => LOCAL_WORKSPACE_ID }));
 vi.mock('@testdog/server/db', async () => {
   const result = await (await import('@testdog/server/testing/testDatabase')).createTestDatabase();
 
@@ -44,7 +45,7 @@ describe('execution API with PostgreSQL persistence', () => {
         tags: [],
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
     const draft = {
       name: 'Edited draft',
@@ -75,7 +76,7 @@ describe('execution API with PostgreSQL persistence', () => {
 
     expect(response.status).toBe(202);
     const { run } = await response.json();
-    const persisted = await getRun(run.id, { userId: null });
+    const persisted = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(persisted.testId).toBeUndefined();
     expect(persisted.name).toBe('Edited draft · 草稿试跑');
@@ -113,15 +114,15 @@ describe('execution API with PostgreSQL persistence', () => {
         tags: [],
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
     const response = await POST(request({ testId: test.id }));
 
     expect(response.status).toBe(202);
     const { run } = await response.json();
 
-    expect((await getRun(run.id, { userId: null })).goal).toBe('Check login');
-    expect((await getRun(run.id, { userId: null })).status).toBe('queued');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).goal).toBe('Check login');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('queued');
     expect(mocks.after).not.toHaveBeenCalled();
     expect(mocks.execute).not.toHaveBeenCalled();
     expect((await POST(request({ testId: test.id }))).status).toBe(202);
@@ -189,7 +190,7 @@ it('rolls back failed reservations so the same request can be retried', async ()
       tags: [],
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   expect((await submit(test.id)).status).toBe(202);

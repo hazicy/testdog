@@ -7,12 +7,15 @@ const isolated = vi.hoisted(() => ({ db: undefined as unknown, send: vi.fn() }))
 
 vi.mock('@testdog/server/integrations/delivery', () => ({ sendNotification: isolated.send }));
 
-vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => null }));
+vi.mock('@/server/shared/auth', () => ({
+  requireUserId: async () => '00000000-0000-0000-0000-000000000001',
+}));
 vi.mock('@testdog/server/db', () => ({
   get db() {
     return isolated.db;
   },
 }));
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { createTestDatabase } from '@testdog/server/testing/testDatabase';
 import {
   closeRedis,
@@ -69,8 +72,8 @@ beforeAll(async () => {
   database = await createTestDatabase();
   isolated.db = database.db;
   await database.client.query(
-    `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Live', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`,
-    [runId],
+    `INSERT INTO test_runs (id, "workspaceId", name, "targetSnapshot", goal, status) VALUES ($1, $2, 'Live', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`,
+    [runId, LOCAL_WORKSPACE_ID],
   );
 }, 30000);
 afterAll(async () => {
@@ -122,7 +125,7 @@ it.skipIf(!binary)(
     const response = await eventStream(
       new Request('http://localhost/events?preview=1', { signal: abort.signal }),
       runId,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -168,7 +171,7 @@ it.skipIf(!binary)(
     const response = await eventStream(
       new Request('http://localhost/events', { signal: abort.signal }),
       runId,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -213,7 +216,7 @@ it.skipIf(!binary)('wakes task consumers only for committed queued runs', async 
   try {
     await vi.waitFor(() => expect(wakeup.revision).toBeGreaterThan(0));
     const revision = wakeup.revision;
-    const insert = `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Queued', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`;
+    const insert = `INSERT INTO test_runs (id, "workspaceId", name, "targetSnapshot", goal, status) VALUES ($1, '${LOCAL_WORKSPACE_ID}', 'Queued', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`;
 
     await database.client.exec('BEGIN');
     await database.client.query(insert, [randomUUID()]);
@@ -235,7 +238,7 @@ it.skipIf(!binary)(
     const response = await eventStream(
       new Request('http://localhost/events', { signal: abort.signal }),
       runId,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -262,9 +265,10 @@ it.skipIf(!binary)(
       expect(await until('updates')).toContain('"kind":"model"');
       const issueId = randomUUID();
 
-      await database.client.query(`INSERT INTO issues (id, title) VALUES ($1, 'New issue')`, [
-        issueId,
-      ]);
+      await database.client.query(
+        `INSERT INTO issues (id, "workspaceId", title) VALUES ($1, $2, 'New issue')`,
+        [issueId, LOCAL_WORKSPACE_ID],
+      );
       await database.client.query(
         `INSERT INTO issue_occurrences ("issueId", "runId", snapshot) VALUES ($1, $2, '{}')`,
         [issueId, runId],
@@ -288,17 +292,17 @@ it.skipIf(!binary)(
     const event = randomUUID();
     const config = encryptSecret(
       { webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/fixture' },
-      null,
+      LOCAL_WORKSPACE_ID,
       'feishu',
     );
 
     await database.client.query(
-      `INSERT INTO notification_integrations (id,channel,"encryptedConfig") VALUES ($1,'feishu',$2)`,
-      [integration, config],
+      `INSERT INTO notification_integrations (id,"workspaceId",channel,"encryptedConfig") VALUES ($1,$2,'feishu',$3)`,
+      [integration, LOCAL_WORKSPACE_ID, config],
     );
     await database.client.query(
-      `INSERT INTO notification_events (id,"sourceKey","eventType",payload) VALUES ($1,$2,'test','{"title":"Test","body":"Test","path":"/"}')`,
-      [event, randomUUID()],
+      `INSERT INTO notification_events (id,"workspaceId","sourceKey","eventType",payload) VALUES ($1,$2,$3,'test','{"title":"Test","body":"Test","path":"/"}')`,
+      [event, LOCAL_WORKSPACE_ID, randomUUID()],
     );
     const stop = startNotificationDispatcher(60000);
 

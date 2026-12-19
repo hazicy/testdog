@@ -4,7 +4,8 @@ const isolated = vi.hoisted(() => ({
   client: undefined as import('@electric-sql/pglite').PGlite | undefined,
 }));
 
-vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => null }));
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
+vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => LOCAL_WORKSPACE_ID }));
 vi.mock('@testdog/server/db', async () => {
   const result = await (await import('@testdog/server/testing/testDatabase')).createTestDatabase();
 

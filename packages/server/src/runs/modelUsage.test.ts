@@ -14,10 +14,13 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: database.db };
 });
-vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => null }));
+vi.mock('@/server/shared/auth', () => ({
+  requireUserId: async () => '00000000-0000-0000-0000-000000000001',
+}));
 
 import { db } from '@testdog/server/db';
 import { testRuns, modelCalls, runSteps } from '@testdog/server/db/schema';
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { listModelCalls } from './modelUsage';
 import { GET } from '../../../../apps/web/src/app/api/runs/[id]/model-usage/[callId]/route';
 
@@ -43,6 +46,7 @@ it('serves scoped call details while keeping summaries small and legacy calls re
   await db.insert(testRuns).values(
     [runId, otherRunId].map((id) => ({
       id,
+      workspaceId: LOCAL_WORKSPACE_ID,
       name: 'Run',
       goal: 'Click',
       status: 'passed' as const,

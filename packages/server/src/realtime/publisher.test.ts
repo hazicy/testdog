@@ -18,6 +18,7 @@ vi.mock('@testdog/server/infrastructure/redis', () => ({
   redisClient: vi.fn(),
   redisKey: (key: string) => `test:${key}`,
 }));
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { flushOutbox } from './events';
 
 afterAll(() => isolated.client!.close());
@@ -28,7 +29,8 @@ beforeEach(async () => {
 
 async function enqueue() {
   const result = await isolated.client!.query<{ id: number }>(
-    "INSERT INTO realtime_outbox(kind, data, summary) VALUES ('issues', '{}', true) RETURNING id",
+    `INSERT INTO realtime_outbox("workspaceId", kind, data, summary) VALUES ($1, 'issues', '{}', true) RETURNING id`,
+    [LOCAL_WORKSPACE_ID],
   );
 
   return result.rows[0].id;

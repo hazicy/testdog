@@ -38,6 +38,7 @@ import {
   releaseLease,
   withLease,
 } from '@testdog/server/scheduling/scheduler';
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { createRun } from '@testdog/server/runs/submission';
 import { appendEvent, getRun } from '@testdog/server/runs/repository';
 import { finishRun } from '@testdog/server/runs/lifecycle';
@@ -60,6 +61,10 @@ beforeAll(async () => {
     .filter((entry) => /^\d{14}_/.test(entry))
     .sort())
     await isolated.pool!.query(await readFile(join(directory, migration, 'migration.sql'), 'utf8'));
+  await isolated.pool!.query(
+    `INSERT INTO workspaces (id, name, kind) VALUES ($1, 'Local', 'personal') ON CONFLICT DO NOTHING`,
+    [LOCAL_WORKSPACE_ID],
+  );
 }, 30000);
 afterAll(async () => {
   if (!isolated.pool) return;
@@ -89,7 +94,9 @@ it.skipIf(!live)(
       resetPolicy: 'preserve' as const,
     };
     const queued = await Promise.all(
-      Array.from({ length: 5 }, () => createRun({ case: 'concurrent', target }, undefined, null)),
+      Array.from({ length: 5 }, () =>
+        createRun({ case: 'concurrent', target }, undefined, LOCAL_WORKSPACE_ID),
+      ),
     );
     const contenders = await Promise.all(
       Array.from({ length: 8 }, (_, index) => claimRun(`worker-${index}`, 'host')),
@@ -114,7 +121,7 @@ it.skipIf(!live)(
     await expect(withLease(old.lease, () => appendEvent(old.run.id, 'late write'))).rejects.toThrow(
       'lease lost',
     );
-    expect((await getRun(old.run.id, { userId: null })).errorCode).toBe('WORKER_LOST');
+    expect((await getRun(old.run.id, { userId: LOCAL_WORKSPACE_ID })).errorCode).toBe('WORKER_LOST');
     const [quarantined] = await db
       .select()
       .from(automationResources)
@@ -140,7 +147,11 @@ it.skipIf(!live)(
 it.skipIf(!live)(
   'does not allow evidence writes before a worker has claimed a queued run',
   async () => {
-    const run = await createRun({ case: 'unclaimed', url: 'https://example.com' }, undefined, null);
+    const run = await createRun(
+      { case: 'unclaimed', url: 'https://example.com' },
+      undefined,
+      LOCAL_WORKSPACE_ID,
+    );
 
     await expect(appendEvent(run.id, randomUUID())).rejects.toThrow('claimed');
   },
@@ -176,7 +187,7 @@ it.skipIf(!live || !process.env.TESTDOG_ANDROID_SERIAL)(
         },
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
     const claim = (await claimRun(owner, host))!;
 

@@ -29,6 +29,8 @@ vi.mock('@/server/auth/auth', () => ({
   },
 }));
 
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
+import { ensurePersonalWorkspace } from '@testdog/server/teams/repository';
 import { db } from '@testdog/server/db';
 import {
   authUsers,
@@ -141,7 +143,7 @@ async function ownedRun(account: Account) {
   expect(created.status).toBe(201);
   const { test: saved } = await created.json();
 
-  expect(saved.userId).toBe(account.id);
+  expect(saved.workspaceId).toBe(await ensurePersonalWorkspace(account.id));
   const response = await createRun(request('/api/runs', account, { testId: saved.id }));
 
   expect(response.status).toBe(202);
@@ -154,12 +156,14 @@ test('uses real sessions to isolate lists, latest status, searches, pagination, 
   const b = await ownedRun(bob);
 
   await db.insert(testCases).values({
+    workspaceId: LOCAL_WORKSPACE_ID,
     name: 'Unassigned',
     goal: input.goal,
     tags: input.tags,
     target: defaultWebTarget(input.url),
   });
   await db.insert(testRuns).values({
+    workspaceId: LOCAL_WORKSPACE_ID,
     name: 'Unassigned',
     goal: 'Legacy',
     targetSnapshot: defaultWebTarget(input.url),
@@ -181,7 +185,7 @@ test('uses real sessions to isolate lists, latest status, searches, pagination, 
   ).toEqual([b.saved.id]);
   // Even an inconsistent foreign run reference cannot influence another user's latest status.
   await db.insert(testRuns).values({
-    userId: bob.id,
+    workspaceId: await ensurePersonalWorkspace(bob.id),
     testId: a.saved.id,
     name: 'Foreign',
     targetSnapshot: defaultWebTarget(input.url),
@@ -292,7 +296,11 @@ test('returns 404 for cross-user reads, writes, evidence, logs, recording versio
   );
 
   expect(replay.status).toBe(202);
-  expect((await db.select().from(testRuns)).every((row) => row.userId === alice.id)).toBe(true);
+  const aliceWorkspace = await ensurePersonalWorkspace(alice.id);
+
+  expect((await db.select().from(testRuns)).every((row) => row.workspaceId === aliceWorkspace)).toBe(
+    true,
+  );
   expect((await getRun(request('/api/runs/' + run.id, alice), context(run.id))).status).toBe(200);
   expect(
     (await getRecording(request('/api/runs/' + run.id + '/recording', alice), context(run.id)))
@@ -312,25 +320,27 @@ test('scopes idempotency keys to users and excludes foreign events from workspac
 
   expect(first.run.id).toBe(duplicate.run.id);
   expect(first.run.id).not.toBe(other.run.id);
-  const before = await workspaceVersion(alice.id);
-  const bVersion = await workspaceVersion(bob.id);
+  const aliceWs = await ensurePersonalWorkspace(alice.id);
+  const bobWs = await ensurePersonalWorkspace(bob.id);
+  const before = await workspaceVersion(aliceWs);
+  const bVersion = await workspaceVersion(bobWs);
 
   await createTest(request('/api/tests', bob, input));
-  expect(await workspaceVersion(alice.id)).toBe(before);
-  expect(await workspaceVersion(bob.id)).not.toBe(bVersion);
+  expect(await workspaceVersion(aliceWs)).toBe(before);
+  expect(await workspaceVersion(bobWs)).not.toBe(bVersion);
   const own = await createTest(request('/api/tests', alice, input));
   const saved = (await own.json()).test;
-  const withCase = await workspaceVersion(alice.id);
+  const withCase = await workspaceVersion(aliceWs);
 
   expect(withCase).not.toBe(before);
   await deleteTest(request('/api/tests/' + saved.id, alice), context(saved.id));
-  expect(await workspaceVersion(alice.id)).not.toBe(withCase);
+  expect(await workspaceVersion(aliceWs)).not.toBe(withCase);
   expect(
     (
-      await fixture.database!.client.query<{ userId: string }>(
-        'SELECT "userId" FROM realtime_outbox WHERE summary',
+      await fixture.database!.client.query<{ workspaceId: string }>(
+        'SELECT "workspaceId" FROM realtime_outbox WHERE summary',
       )
-    ).rows.every((row) => row.userId === alice.id || row.userId === bob.id),
+    ).rows.every((row) => row.workspaceId === aliceWs || row.workspaceId === bobWs),
   ).toBe(true);
 });
 
@@ -343,6 +353,7 @@ test('requires authentication at route level and only exposes unassigned records
   expect((await getWorkspaceEvents(request('/api/events'))).status).toBe(401);
   await ownedRun(alice);
   await db.insert(testCases).values({
+    workspaceId: LOCAL_WORKSPACE_ID,
     name: 'Unassigned',
     goal: input.goal,
     tags: input.tags,
@@ -355,7 +366,9 @@ test('requires authentication at route level and only exposes unassigned records
         (row: { name: string }) => row.name,
       ),
     ).toEqual(['Unassigned']);
-    expect(await requireUserId(request('/api/tests', alice))).toBe(alice.id);
+    expect(await requireUserId(request('/api/tests', alice))).toBe(
+      await ensurePersonalWorkspace(alice.id),
+    );
     expect(
       (await (await listTests(request('/api/tests', alice))).json()).tests.map(
         (row: { name: string }) => row.name,

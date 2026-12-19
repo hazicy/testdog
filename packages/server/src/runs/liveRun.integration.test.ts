@@ -15,6 +15,7 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: result.db };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { createRun } from '@testdog/server/runs/submission';
 import { getRun, getArtifact } from '@testdog/server/runs/repository';
 import { saveTest } from '@testdog/server/test-cases/repository';
@@ -78,12 +79,12 @@ it.skipIf(!enabled)(
         tags: ['regression'],
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
-    const run = await createRun({ testId: test.id }, undefined, null);
+    const run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(run);
-    const result = await getRun(run.id, { userId: null });
+    const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(result.status, result.error).toBe('passed');
     const clicks = result.steps.filter(
@@ -152,12 +153,12 @@ it.skipIf(!enabled).each([
         },
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
-    const run = await createRun({ testId: test.id }, undefined, null);
+    const run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(run);
-    const result = await getRun(run.id, { userId: null });
+    const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(result.status, result.error).toBe('passed');
     const actions = result.steps.filter(
@@ -186,22 +187,26 @@ it.skipIf(!enabled)(
         tags: ['smoke', 'form'],
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
-    const run = await createRun({ testId: test.id }, undefined, null);
+    const run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(run);
-    const recorded = await getRun(run.id, { userId: null });
+    const recorded = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recorded.status, recorded.error).toBe('passed');
     expect(recorded.steps.some((step) => step.kind === 'action')).toBe(true);
     expect(recorded.steps.some((step) => step.kind === 'assertion')).toBe(true);
     expect(recorded.artifacts.some((artifact) => artifact.kind === 'video')).toBe(true);
     expect(recorded.replayable).toBe(true);
-    const replay = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, null);
+    const replay = await createRun(
+      { mode: 'replay', sourceRunId: run.id },
+      undefined,
+      LOCAL_WORKSPACE_ID,
+    );
 
     await executeRun(replay);
-    const result = await getRun(replay.id, { userId: null });
+    const result = await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(result.status, result.error).toBe('passed');
     expect(result.steps.length).toBe(recorded.steps.length);
@@ -215,7 +220,7 @@ it.skipIf(!enabled)(
       );
       for (const item of [recorded, result])
         for (const artifact of item.artifacts) {
-          const file = await getArtifact(item.id, artifact.id, null);
+          const file = await getArtifact(item.id, artifact.id, LOCAL_WORKSPACE_ID);
 
           await copyFile(file.path, join(preview, artifact.id));
         }

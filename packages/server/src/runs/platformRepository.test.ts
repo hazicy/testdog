@@ -19,6 +19,7 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: result.db };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { saveTest, deleteTest } from '@testdog/server/test-cases/repository';
 import { createRun } from '@testdog/server/runs/submission';
 import { getRun, insertStep } from '@testdog/server/runs/repository';
@@ -44,10 +45,10 @@ const input = { name: 'Login', url: 'https://example.com', goal: 'Verify login',
 
 describe('PostgreSQL workspace repository', () => {
   it('queues concurrent runs and preserves execution snapshots after edit and delete', async () => {
-    const test = await saveTest(input, undefined, null);
+    const test = await saveTest(input, undefined, LOCAL_WORKSPACE_ID);
     const results = await Promise.allSettled([
-      createRun({ testId: test.id }, undefined, null),
-      createRun({ testId: test.id }, undefined, null),
+      createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID),
+      createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID),
     ]);
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
@@ -57,19 +58,19 @@ describe('PostgreSQL workspace repository', () => {
       >
     ).value;
 
-    await saveTest({ ...input, goal: 'Changed test' }, test.id, null);
-    await deleteTest(test.id, null);
-    const saved = await getRun(run.id, { userId: null });
+    await saveTest({ ...input, goal: 'Changed test' }, test.id, LOCAL_WORKSPACE_ID);
+    await deleteTest(test.id, LOCAL_WORKSPACE_ID);
+    const saved = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(saved.goal).toBe('Verify login');
     expect(saved.testId).toBeUndefined();
   });
   it('recovers an expired lease, but leaves live workers running', async () => {
-    const test = await saveTest(input, undefined, null);
-    const run = await createRun({ testId: test.id }, undefined, null);
+    const test = await saveTest(input, undefined, LOCAL_WORKSPACE_ID);
+    const run = await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await recoverLeases();
-    expect((await getRun(run.id, { userId: null })).status).toBe('queued');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('queued');
     await registerResources([
       { id: 'recovery-web', hostId: 'test', platform: 'web', profileId: 'mobile' },
     ]);
@@ -94,9 +95,9 @@ describe('PostgreSQL workspace repository', () => {
       [run.id],
     );
     // claimRun moves the run to preparing; the in-flight step marks active work.
-    expect((await getRun(run.id, { userId: null })).status).toBe('preparing');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('preparing');
     await recoverLeases();
-    const recovered = await getRun(run.id, { userId: null });
+    const recovered = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recovered.status).toBe('failed');
     expect(recovered.error).toContain('连接中断');
@@ -104,38 +105,38 @@ describe('PostgreSQL workspace repository', () => {
     expect(recovered.steps[0].status).toBe('failed');
     expect(recovered.steps[0].durationMs).toBeGreaterThanOrEqual(120000);
     expect(recovered.finishedAt).toBeDefined();
-    expect((await createRun({ testId: test.id }, undefined, null)).status).toBe('queued');
+    expect((await createRun({ testId: test.id }, undefined, LOCAL_WORKSPACE_ID)).status).toBe('queued');
   });
   it('stores cancellation intent and rejects replay of an incomplete recording', async () => {
-    const run = await createRun({ case: 'Check title', url: input.url }, undefined, null);
+    const run = await createRun({ case: 'Check title', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
-    await requestCancellation(run.id, null);
-    expect((await getRun(run.id, { userId: null })).cancelRequested).toBe(true);
-    expect((await getRun(run.id, { userId: null })).status).toBe('cancelled');
+    await requestCancellation(run.id, LOCAL_WORKSPACE_ID);
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).cancelRequested).toBe(true);
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('cancelled');
     await expect(finishRun(run.id, 'cancelled', run.startedAt)).rejects.toThrow('claimed');
     await expect(
-      createRun({ mode: 'replay', sourceRunId: run.id }, undefined, null),
+      createRun({ mode: 'replay', sourceRunId: run.id }, undefined, LOCAL_WORKSPACE_ID),
     ).rejects.toThrow('请重新录制');
   });
 });
 
 it('saves independent versions and claims an immutable replay snapshot from a repaired failed recording', async () => {
-  const original = await createRun({ case: 'Original goal', url: input.url }, undefined, null);
+  const original = await createRun({ case: 'Original goal', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
   await expect(
-    saveRecordingVersion(original.id, 'await page1.goto("https://example.com");', null),
+    saveRecordingVersion(original.id, 'await page1.goto("https://example.com");', LOCAL_WORKSPACE_ID),
   ).rejects.toThrow('结束');
   await finishClaimed(original.id, 'failed', original.startedAt, 'Original failure');
-  await expect(saveRecordingVersion(original.id, 'process.exit();', null)).rejects.toThrow(
+  await expect(saveRecordingVersion(original.id, 'process.exit();', LOCAL_WORKSPACE_ID)).rejects.toThrow(
     '第 1 行',
   );
   const version = await saveRecordingVersion(
     original.id,
     'await page1.goto("https://example.com");\nawait expect(page1).toHaveURL("https://example.com/");',
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
-  expect(await listRecordingVersions(original.id, null)).toHaveLength(1);
+  expect(await listRecordingVersions(original.id, LOCAL_WORKSPACE_ID)).toHaveLength(1);
   const replay = await createRun(
     {
       mode: 'replay',
@@ -143,26 +144,26 @@ it('saves independent versions and claims an immutable replay snapshot from a re
       recordingVersionId: version.id,
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   expect(replay.recordingVersionId).toBe(version.id);
   expect(replay.recordingSteps).toHaveLength(2);
-  await saveRecordingVersion(original.id, 'await page1.goto("https://other.example.com");', null);
-  expect((await getRun(replay.id, { userId: null })).recordingSteps?.[0].action).toMatchObject({
+  await saveRecordingVersion(original.id, 'await page1.goto("https://other.example.com");', LOCAL_WORKSPACE_ID);
+  expect((await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID })).recordingSteps?.[0].action).toMatchObject({
     platform: 'web',
     action: { value: 'https://example.com' },
   });
-  expect((await getRun(original.id, { userId: null })).error).toBe('Original failure');
+  expect((await getRun(original.id, { userId: LOCAL_WORKSPACE_ID })).error).toBe('Original failure');
   await finishClaimed(replay.id, 'passed', replay.startedAt);
-  const unrelated = await createRun({ case: 'Other run', url: input.url }, undefined, null);
+  const unrelated = await createRun({ case: 'Other run', url: input.url }, undefined, LOCAL_WORKSPACE_ID);
 
   await finishClaimed(unrelated.id, 'failed', unrelated.startedAt);
   await expect(
     createRun(
       { mode: 'replay', sourceRunId: unrelated.id, recordingVersionId: version.id },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     ),
   ).rejects.toThrow('不属于');
 });

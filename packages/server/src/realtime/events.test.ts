@@ -15,6 +15,7 @@ vi.mock('@testdog/server/infrastructure/redis', () => ({
   redisKey: (key: string) => `test:${key}`,
   redisClient: vi.fn(),
 }));
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { createTestDatabase as createDatabase } from '@testdog/server/testing/testDatabase';
 import {
   flushOutbox,
@@ -30,8 +31,8 @@ beforeAll(async () => {
   database = await createDatabase();
   isolated.db = database.db;
   await database.client.query(
-    `INSERT INTO test_runs (id, name, "targetSnapshot", goal, status) VALUES ($1, 'Run', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`,
-    [runId],
+    `INSERT INTO test_runs (id, "workspaceId", name, "targetSnapshot", goal, status) VALUES ($1, $2, 'Run', '{"schemaVersion":1,"platform":"web","url":"https://example.com","browser":"chromium","deviceProfile":"desktop"}', 'Check', 'queued')`,
+    [runId, LOCAL_WORKSPACE_ID],
   );
 }, 30000);
 afterAll(async () => {
@@ -98,7 +99,10 @@ it('retains pending notifications during a Redis outage and tolerates duplicate 
   redis.publish.mockResolvedValue(1);
   await flushOutbox();
   expect(redis.publish).toHaveBeenCalledWith(`test:run:${runId}`, '{"kind":"changed"}');
-  expect(redis.publish).toHaveBeenCalledWith('test:workspace:legacy', '{"kind":"changed"}');
+  expect(redis.publish).toHaveBeenCalledWith(
+    `test:workspace:${LOCAL_WORKSPACE_ID}`,
+    '{"kind":"changed"}',
+  );
   expect(
     (await database.client.query('SELECT id FROM realtime_outbox WHERE "publishedAt" IS NULL'))
       .rows,
@@ -136,7 +140,7 @@ it('publishes execution events once, preserves history on run deltas and rolls b
 it('acknowledges only the published batch and leaves the remaining entries for the next flush', async () => {
   await flushOutbox();
   await database.client.exec(
-    `INSERT INTO realtime_outbox (kind,data,summary) SELECT 'tests','{}'::jsonb,true FROM generate_series(1,201)`,
+    `INSERT INTO realtime_outbox ("workspaceId",kind,data,summary) SELECT '${LOCAL_WORKSPACE_ID}','tests','{}'::jsonb,true FROM generate_series(1,201)`,
   );
   await flushOutbox();
   expect(
@@ -158,7 +162,7 @@ it('drains an in-flight publication before the publisher finishes stopping', asy
 
   redis.publish.mockImplementationOnce(() => blocked);
   await database.client.exec(
-    `INSERT INTO realtime_outbox (kind,data,summary) VALUES ('tests','{}'::jsonb,true)`,
+    `INSERT INTO realtime_outbox ("workspaceId",kind,data,summary) VALUES ('${LOCAL_WORKSPACE_ID}','tests','{}'::jsonb,true)`,
   );
   startOutboxPublisher();
   const pending = flushOutbox();

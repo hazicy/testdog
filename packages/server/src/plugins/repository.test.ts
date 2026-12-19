@@ -25,7 +25,8 @@ vi.mock('@/server/shared/auth', async () => {
   };
 });
 import { db } from '@testdog/server/db';
-import { authUsers, testRuns, runSteps } from '@testdog/server/db/schema';
+import { authUsers, testRuns, runSteps, workspaces } from '@testdog/server/db/schema';
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { eq } from 'drizzle-orm';
 import { readPluginSettings, savePluginSettings } from './repository';
 import { saveTest, getTest } from '@testdog/server/test-cases/repository';
@@ -43,14 +44,24 @@ const config = () => ({
 });
 const context = { params: Promise.resolve({ pluginId: 'volcengine-abtest' }) };
 
+const aliceWorkspace = '00000000-0000-4000-8000-00000000000a';
+const bobWorkspace = '00000000-0000-4000-8000-00000000000b';
+
 beforeEach(async () => {
   await isolated.client!.exec(
     'TRUNCATE auth_users, test_cases, test_runs, plugin_settings CASCADE',
   );
   await db.insert(authUsers).values([
-    { id: 'alice', name: 'Alice', email: 'alice@example.com' },
-    { id: 'bob', name: 'Bob', email: 'bob@example.com' },
+    { id: aliceWorkspace, name: 'Alice', email: 'alice@example.com' },
+    { id: bobWorkspace, name: 'Bob', email: 'bob@example.com' },
   ]);
+  await db
+    .insert(workspaces)
+    .values([
+      { id: aliceWorkspace, name: 'Alice', kind: 'personal', ownerUserId: aliceWorkspace },
+      { id: bobWorkspace, name: 'Bob', kind: 'personal', ownerUserId: bobWorkspace },
+    ])
+    .onConflictDoNothing();
 });
 afterAll(async () => isolated.client?.close());
 
@@ -69,20 +80,20 @@ it('persists shared configuration per account and protects both endpoints', asyn
   ).toBe(401);
   const request = new Request('http://localhost/api/plugins/volcengine-abtest', {
     method: 'PUT',
-    headers: { 'test-user': 'alice' },
+    headers: { 'test-user': aliceWorkspace },
     body: JSON.stringify({ version: 0, config: config() }),
   });
 
   expect((await PUT(request, context)).status).toBe(200);
-  expect((await readPluginSettings('alice')).settings[0]).toMatchObject({
+  expect((await readPluginSettings(aliceWorkspace)).settings[0]).toMatchObject({
     version: 1,
     config: config(),
   });
-  expect((await readPluginSettings('bob')).settings[0]).toMatchObject({
+  expect((await readPluginSettings(bobWorkspace)).settings[0]).toMatchObject({
     version: 0,
     config: { experiments: [] },
   });
-  expect((await readPluginSettings(null)).settings[0].version).toBe(0);
+  expect((await readPluginSettings(LOCAL_WORKSPACE_ID)).settings[0].version).toBe(0);
 });
 
 it('rejects duplicate keys and groups and detects stale saves including first-save races', async () => {
@@ -90,26 +101,26 @@ it('rejects duplicate keys and groups and detects stale saves including first-sa
 
   duplicate.experiments.push(duplicate.experiments[0]);
   await expect(
-    savePluginSettings('volcengine-abtest', { version: 0, config: duplicate }, 'alice'),
+    savePluginSettings('volcengine-abtest', { version: 0, config: duplicate }, aliceWorkspace),
   ).rejects.toThrow();
   const groups = config();
 
   groups.experiments[0].groups.push(groups.experiments[0].groups[0]);
   await expect(
-    savePluginSettings('volcengine-abtest', { version: 0, config: groups }, 'alice'),
+    savePluginSettings('volcengine-abtest', { version: 0, config: groups }, aliceWorkspace),
   ).rejects.toThrow();
-  await savePluginSettings('volcengine-abtest', { version: 0, config: config() }, 'alice');
+  await savePluginSettings('volcengine-abtest', { version: 0, config: config() }, aliceWorkspace);
   await expect(
-    savePluginSettings('volcengine-abtest', { version: 0, config: config() }, 'alice'),
+    savePluginSettings('volcengine-abtest', { version: 0, config: config() }, aliceWorkspace),
   ).rejects.toMatchObject({ status: 409 });
-  await savePluginSettings('volcengine-abtest', { version: 1, config: config() }, 'alice');
+  await savePluginSettings('volcengine-abtest', { version: 1, config: config() }, aliceWorkspace);
   await expect(
-    savePluginSettings('volcengine-abtest', { version: 1, config: config() }, 'alice'),
+    savePluginSettings('volcengine-abtest', { version: 1, config: config() }, aliceWorkspace),
   ).rejects.toMatchObject({ status: 409 });
 });
 
 it('keeps case nodes to key and group and freezes resolved values for record and replay', async () => {
-  await savePluginSettings('volcengine-abtest', { version: 0, config: config() }, 'alice');
+  await savePluginSettings('volcengine-abtest', { version: 0, config: config() }, aliceWorkspace);
   const selection = { id: 'volcengine-abtest', config: { key: 'checkout', group: 'B' } };
   const saved = await saveTest(
     {
@@ -133,11 +144,11 @@ it('keeps case nodes to key and group and freezes resolved values for record and
       },
     },
     undefined,
-    'alice',
+    aliceWorkspace,
   );
-  const first = await createRun({ testId: saved.id }, undefined, 'alice');
+  const first = await createRun({ testId: saved.id }, undefined, aliceWorkspace);
 
-  expect((await getTest(saved.id, 'alice')).plan?.nodes.plugin).toMatchObject({
+  expect((await getTest(saved.id, aliceWorkspace)).plan?.nodes.plugin).toMatchObject({
     plugin: selection,
   });
   const initial = first.plan!.nodes.plugin;
@@ -151,13 +162,13 @@ it('keeps case nodes to key and group and freezes resolved values for record and
   const changed = config();
 
   changed.experiments[0].groups[0].value = { layout: 'updated' };
-  await savePluginSettings('volcengine-abtest', { version: 1, config: changed }, 'alice');
-  const second = await createRun({ testId: saved.id }, undefined, 'alice');
+  await savePluginSettings('volcengine-abtest', { version: 1, config: changed }, aliceWorkspace);
+  const second = await createRun({ testId: saved.id }, undefined, aliceWorkspace);
 
   expect(second.plan!.nodes.plugin).toMatchObject({
     plugin: { config: { value: { layout: 'updated' } } },
   });
-  expect((await getRun(first.id, { userId: 'alice' })).plan!.nodes.plugin).toMatchObject({
+  expect((await getRun(first.id, { userId: aliceWorkspace })).plan!.nodes.plugin).toMatchObject({
     plugin: { config: { value: { layout: 'new' } } },
   });
   await db
@@ -177,16 +188,16 @@ it('keeps case nodes to key and group and freezes resolved values for record and
     planNodeId: 'plugin',
     action: { platform: 'web', action: { type: 'plugin', plugin: initial.plugin } },
   });
-  const replay = await createRun({ mode: 'replay', sourceRunId: first.id }, undefined, 'alice');
+  const replay = await createRun({ mode: 'replay', sourceRunId: first.id }, undefined, aliceWorkspace);
 
   expect(replay.recordingSteps?.[0].action).toMatchObject({
     action: { plugin: { config: { value: { layout: 'new' } } } },
   });
-  await expect(createRun({ testId: saved.id }, undefined, 'bob')).rejects.toThrow('用例不存在');
+  await expect(createRun({ testId: saved.id }, undefined, bobWorkspace)).rejects.toThrow('用例不存在');
   await savePluginSettings(
     'volcengine-abtest',
     { version: 2, config: { ...config(), experiments: [] } },
-    'alice',
+    aliceWorkspace,
   );
-  await expect(createRun({ testId: saved.id }, undefined, 'alice')).rejects.toThrow('未配置实验组');
+  await expect(createRun({ testId: saved.id }, undefined, aliceWorkspace)).rejects.toThrow('未配置实验组');
 });

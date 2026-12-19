@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@testdog/ai/llm/deepseek', () => ({
   deepseekClient: { generate: mocks.generate },
 }));
-vi.mock('@/server/shared/auth', () => ({ requireUserId: async () => null }));
+vi.mock('@/server/shared/auth', () => ({
+  requireUserId: async () => '00000000-0000-0000-0000-000000000001',
+}));
 vi.mock('@testdog/server/db', async () => {
   const result = await (await import('@testdog/server/testing/testDatabase')).createTestDatabase();
 
@@ -20,6 +22,7 @@ vi.mock('@testdog/server/db', async () => {
 
   return { db: result.db };
 });
+import { LOCAL_WORKSPACE_ID } from '@testdog/server/shared/ownership';
 import { createRun } from '@testdog/server/runs/submission';
 import { getRun, getArtifact } from '@testdog/server/runs/repository';
 import { saveTest } from '@testdog/server/test-cases/repository';
@@ -43,7 +46,7 @@ let experimentRequests = 0;
 
 async function logs(id: string) {
   return (
-    await listBrowserLogs(id, new Request(`http://localhost/api/runs/${id}/logs?kind=all`), null)
+    await listBrowserLogs(id, new Request(`http://localhost/api/runs/${id}/logs?kind=all`), LOCAL_WORKSPACE_ID)
   ).logs;
 }
 
@@ -235,10 +238,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
     });
 
     try {
-      const run = await createRun({ case: '点击 Continue', url }, undefined, null);
+      const run = await createRun({ case: '点击 Continue', url }, undefined, LOCAL_WORKSPACE_ID);
 
       await executeRun(run);
-      const recorded = await getRun(run.id, { userId: null });
+      const recorded = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
       const calls = await listModelCalls(run.id);
       const jev = calls.filter((call) => call.purpose === 'jev_next_action');
 
@@ -251,10 +254,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
       expect(choice).toHaveBeenCalledTimes(2);
 
       vi.stubEnv('JEV_API_KEY', '');
-      const replay = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, null);
+      const replay = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, LOCAL_WORKSPACE_ID);
 
       await executeRun(replay);
-      expect((await getRun(replay.id, { userId: null })).status).toBe('passed');
+      expect((await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('passed');
       expect(choice).toHaveBeenCalledTimes(2);
     } finally {
       choice.mockRestore();
@@ -262,11 +265,11 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
   });
 
   it('fails a replay without recorded actions before compiling or opening the browser', async () => {
-    const run = await createRun({ case: 'Missing recording', url }, undefined, null);
+    const run = await createRun({ case: 'Missing recording', url }, undefined, LOCAL_WORKSPACE_ID);
 
     await mocks.client!.query('UPDATE test_runs SET mode = $1 WHERE id = $2', ['replay', run.id]);
-    await executeRun(await getRun(run.id, { userId: null }));
-    const result = await getRun(run.id, { userId: null });
+    await executeRun(await getRun(run.id, { userId: LOCAL_WORKSPACE_ID }));
+    const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(result.status).toBe('failed');
     expect(result.error).toContain('录制缺少操作快照');
@@ -301,11 +304,11 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         },
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
 
     await executeRun(run);
-    const recorded = await getRun(run.id, { userId: null });
+    const recorded = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recorded.status, recorded.error).toBe('passed');
     expect(recorded.plan?.nodes.task).toMatchObject({
@@ -369,12 +372,12 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         },
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
-    const run = await createRun({ testId: saved.id }, undefined, null);
+    const run = await createRun({ testId: saved.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(run);
-    const recorded = await getRun(run.id, { userId: null });
+    const recorded = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recorded.status, recorded.error).toBe('passed');
     expect(recorded.steps.filter((step) => step.kind === 'navigate')).toHaveLength(1);
@@ -445,11 +448,11 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         },
       },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
 
     await executeRun(run);
-    const recorded = await getRun(run.id, { userId: null });
+    const recorded = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recorded.status, recorded.error).toBe('passed');
     expect(recorded.replayable).toBe(true);
@@ -463,10 +466,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
       hits: 1,
     });
     expect(recorded.artifacts.some((artifact) => artifact.kind === 'screenshot')).toBe(true);
-    const replay = await createRun({ mode: 'replay', sourceRunId: recorded.id }, undefined, null);
+    const replay = await createRun({ mode: 'replay', sourceRunId: recorded.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(replay);
-    const replayed = await getRun(replay.id, { userId: null });
+    const replayed = await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(replayed.status, replayed.error).toBe('passed');
     expect(
@@ -480,11 +483,11 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
     const run = await createRun(
       { case: 'Enter Ada, submit and verify welcome', url },
       undefined,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
 
     await executeRun(run);
-    const recorded = await getRun(run.id, { userId: null });
+    const recorded = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(recorded.status, recorded.error).toBe('passed');
     expect(await logs(recorded.id)).toEqual(
@@ -557,7 +560,7 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
     const video = await getArtifact(
       run.id,
       recorded.artifacts.find((item) => item.kind === 'video')!.id,
-      null,
+      LOCAL_WORKSPACE_ID,
     );
 
     expect((await readFile(video.path)).subarray(0, 4).toString('hex')).toBe('1a45dfa3');
@@ -575,10 +578,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
 
     expect(assertion![0].messages[0].content.text).toContain('Welcome Ada');
     mocks.generate.mockClear();
-    const replay = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, null);
+    const replay = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(replay);
-    const result = await getRun(replay.id, { userId: null });
+    const result = await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(await logs(result.id)).toEqual(
       expect.arrayContaining([
@@ -592,12 +595,12 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
     expect(mocks.generate).toHaveBeenCalledTimes(1);
     expect(mocks.generate.mock.calls[0][0].responseFormat.name).toBe('assertion_result');
     expect(mocks.generate.mock.calls[0][0].messages[0].content.text).toContain('Welcome Ada');
-    const detached = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, null);
+    const detached = await createRun({ mode: 'replay', sourceRunId: run.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await mocks.client!.query('DELETE FROM test_runs WHERE id = $1', [run.id]);
     mocks.generate.mockClear();
-    await executeRun(await getRun(detached.id, { userId: null }));
-    const detachedResult = await getRun(detached.id, { userId: null });
+    await executeRun(await getRun(detached.id, { userId: LOCAL_WORKSPACE_ID }));
+    const detachedResult = await getRun(detached.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(detachedResult.status, detachedResult.error).toBe('passed');
     expect(detachedResult.sourceRunId).toBeUndefined();
@@ -614,10 +617,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         ? { structuredContent: { passed: false, evidence: 'Expected welcome message is missing' } }
         : implementation(input),
     );
-    const run = await createRun({ case: 'Verify welcome', url }, undefined, null);
+    const run = await createRun({ case: 'Verify welcome', url }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(run);
-    const saved = await getRun(run.id, { userId: null });
+    const saved = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(saved.status).toBe('failed');
     expect(saved.error).toContain('Expected welcome message is missing');
@@ -715,10 +718,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         ],
       };
     });
-    const run = await createRun({ case: 'Open popup and verify', url }, undefined, null);
+    const run = await createRun({ case: 'Open popup and verify', url }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(run);
-    const record = await getRun(run.id, { userId: null });
+    const record = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(record.status, record.error).toBe('passed');
     expect(record.steps.at(-1)?.pageId).toBe('page-2');
@@ -728,10 +731,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         ([input]) => input.responseFormat?.name === 'assertion_result',
       )![0].messages[0].content.text,
     ).toContain('Popup ready');
-    const replay = await createRun({ mode: 'replay', sourceRunId: record.id }, undefined, null);
+    const replay = await createRun({ mode: 'replay', sourceRunId: record.id }, undefined, LOCAL_WORKSPACE_ID);
 
     await executeRun(replay);
-    const result = await getRun(replay.id, { userId: null });
+    const result = await getRun(replay.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(result.status, result.error).toBe('passed');
     expect(result.steps.at(-1)?.pageId).toBe('page-2');
@@ -763,10 +766,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
     });
 
     try {
-      const run = await createRun({ case: 'Archive failure', url }, undefined, null);
+      const run = await createRun({ case: 'Archive failure', url }, undefined, LOCAL_WORKSPACE_ID);
 
       await executeRun(run);
-      const result = await getRun(run.id, { userId: null });
+      const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
       expect(result.status).toBe('failed');
       expect(result.evidenceComplete).toBe(false);
@@ -775,10 +778,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
       expect(
         (await listResources()).find((resource) => resource.id === result.resourceId)?.status,
       ).toBe('available');
-      const next = await createRun({ case: 'Next browser run', url }, undefined, null);
+      const next = await createRun({ case: 'Next browser run', url }, undefined, LOCAL_WORKSPACE_ID);
 
       await executeRun(next);
-      expect((await getRun(next.id, { userId: null })).status).toBe('passed');
+      expect((await getRun(next.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('passed');
     } finally {
       archive.mockRestore();
     }
@@ -796,7 +799,7 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
           )
         : original(input),
     );
-    const run = await createRun({ case: 'Cancel active browser', url }, undefined, null);
+    const run = await createRun({ case: 'Cancel active browser', url }, undefined, LOCAL_WORKSPACE_ID);
     const job = executeRun(run);
 
     try {
@@ -810,10 +813,10 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
       throw error;
     }
 
-    await requestCancellation(run.id, null);
+    await requestCancellation(run.id, LOCAL_WORKSPACE_ID);
     cancelRun(run.id);
     await job;
-    const result = await getRun(run.id, { userId: null });
+    const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(result.status).toBe('cancelled');
     expect(result.errorCode).toBe('CANCELLED');
@@ -826,19 +829,19 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
   });
 
   it('honors cancellation arriving during finalization in the terminal transaction', async () => {
-    const run = await createRun({ case: 'Cancel during finalization', url }, undefined, null);
+    const run = await createRun({ case: 'Cancel during finalization', url }, undefined, LOCAL_WORKSPACE_ID);
     const original = RunRecorder.prototype.stop;
     const archive = vi.spyOn(RunRecorder.prototype, 'stop').mockImplementation(async function (
       this: RunRecorder,
       ...args
     ) {
-      await requestCancellation(run.id, null);
+      await requestCancellation(run.id, LOCAL_WORKSPACE_ID);
       await original.apply(this, args);
     });
 
     try {
       await executeRun(run);
-      const result = await getRun(run.id, { userId: null });
+      const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
       expect(result.status).toBe('cancelled');
       expect(result.errorCode).toBe('CANCELLED');
@@ -879,11 +882,11 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
           },
         },
         undefined,
-        null,
+        LOCAL_WORKSPACE_ID,
       );
 
       await executeRun(run);
-      const result = await getRun(run.id, { userId: null });
+      const result = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
       expect(result).toMatchObject({
         status: 'failed',
@@ -898,7 +901,7 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
   });
 
   it('requires a matching lease without registering resources or claiming the run', async () => {
-    const run = await createRun({ case: 'Requires a lease', url }, undefined, null);
+    const run = await createRun({ case: 'Requires a lease', url }, undefined, LOCAL_WORKSPACE_ID);
     const resources = await listResources();
 
     await expect(executeClaimedRun(run)).rejects.toThrow('执行租约');
@@ -907,7 +910,7 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
         executeClaimedRun(run),
       ),
     ).rejects.toThrow('执行租约');
-    const current = await getRun(run.id, { userId: null });
+    const current = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(current.status).toBe('queued');
     expect(current.workerId).toBeUndefined();
@@ -918,7 +921,7 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
   });
 
   it('stops before model or browser work when another worker owns the execution', async () => {
-    const run = await createRun({ case: 'Ownership changed', url }, undefined, null);
+    const run = await createRun({ case: 'Ownership changed', url }, undefined, LOCAL_WORKSPACE_ID);
 
     await registerResources([
       { id: 'replacement-web', hostId: 'replacement-host', platform: 'web', profileId: 'mobile' },
@@ -927,7 +930,7 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
 
     expect(claim).toBeDefined();
     await expect(executeClaimedRun(run)).rejects.toThrow('执行租约');
-    const current = await getRun(run.id, { userId: null });
+    const current = await getRun(run.id, { userId: LOCAL_WORKSPACE_ID });
 
     expect(current.status).toBe('preparing');
     expect(current.cancelRequested).toBe(false);
@@ -943,22 +946,22 @@ describe('recording and replay with real PostgreSQL and Chromium', { timeout: 30
           input.signal.addEventListener('abort', () => reject(input.signal.reason), { once: true });
         }),
     );
-    const run = await createRun({ case: 'Wait for model', url }, undefined, null);
+    const run = await createRun({ case: 'Wait for model', url }, undefined, LOCAL_WORKSPACE_ID);
     const job = executeRun(run);
 
     await vi.waitFor(() => expect(mocks.generate).toHaveBeenCalled());
-    await requestCancellation(run.id, null);
+    await requestCancellation(run.id, LOCAL_WORKSPACE_ID);
     cancelRun(run.id);
     await job;
-    expect((await getRun(run.id, { userId: null })).status).toBe('cancelled');
+    expect((await getRun(run.id, { userId: LOCAL_WORKSPACE_ID })).status).toBe('cancelled');
   });
 });
 
 it('executes edited input and real Playwright expectations without planning, and records assertion failure', async () => {
-  const original = await createRun({ case: 'Enter Ada and welcome', url }, undefined, null);
+  const original = await createRun({ case: 'Enter Ada and welcome', url }, undefined, LOCAL_WORKSPACE_ID);
 
   await executeRun(original);
-  const saved = await getRun(original.id, { userId: null });
+  const saved = await getRun(original.id, { userId: LOCAL_WORKSPACE_ID });
 
   expect(saved.steps[1].planNodeId).toBe('task');
   const script = recordingScript(saved.steps).replaceAll('Ada', 'Grace');
@@ -967,7 +970,7 @@ it('executes edited input and real Playwright expectations without planning, and
     original.id,
     actions +
       '\n// @node task\nawait expect(page1.getByRole("heading")).toHaveText("Welcome Grace");\nawait expect(page1.getByTestId("name")).toHaveValue("Grace");',
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   mocks.generate.mockClear();
@@ -978,25 +981,25 @@ it('executes edited input and real Playwright expectations without planning, and
       recordingVersionId: version.id,
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   await executeRun(edited);
-  const result = await getRun(edited.id, { userId: null });
+  const result = await getRun(edited.id, { userId: LOCAL_WORKSPACE_ID });
 
   expect(result.status, result.error).toBe('passed');
   expect(mocks.generate).not.toHaveBeenCalled();
   expect(result.steps[1].action).toMatchObject({ platform: 'web', action: { value: 'Grace' } });
   expect(result.steps.at(-2)?.platformAssertion?.value).toBe('Welcome Grace');
   expect(result.steps.at(-2)?.planNodeId).toBe('task');
-  expect((await getRun(original.id, { userId: null })).steps[1].action).toMatchObject({
+  expect((await getRun(original.id, { userId: LOCAL_WORKSPACE_ID })).steps[1].action).toMatchObject({
     platform: 'web',
     action: { value: 'Ada' },
   });
   const incorrect = await saveRecordingVersion(
     original.id,
     version.code.replace('toHaveText("Welcome Grace")', 'toHaveText("Welcome Ada")'),
-    null,
+    LOCAL_WORKSPACE_ID,
   );
   const failing = await createRun(
     {
@@ -1005,11 +1008,11 @@ it('executes edited input and real Playwright expectations without planning, and
       recordingVersionId: incorrect.id,
     },
     undefined,
-    null,
+    LOCAL_WORKSPACE_ID,
   );
 
   await executeRun(failing);
-  const failure = await getRun(failing.id, { userId: null });
+  const failure = await getRun(failing.id, { userId: LOCAL_WORKSPACE_ID });
 
   expect(failure.status).toBe('failed');
   expect(failure.error).toContain('Welcome Ada');
