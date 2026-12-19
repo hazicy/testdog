@@ -2,16 +2,20 @@ import { relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
-it('keeps the production module graph free of runtime import cycles', () => {
+it('keeps applications independent and the production module graph free of runtime import cycles', () => {
   const root = process.cwd();
   const config = ts.readConfigFile(resolve(root, 'tsconfig.json'), ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
   const projects = [
     'apps/web',
+    'apps/server',
+    'packages/ai',
+    'packages/drivers',
+    'packages/database',
     'apps/worker',
     'packages/contracts',
-    'packages/engine',
-    'packages/server',
+    'packages/runtime',
+    'packages/services',
   ];
   const files = projects
     .flatMap((project) => {
@@ -61,7 +65,20 @@ it('keeps the production module graph free of runtime import cycles', () => {
         const dependency = ts.resolveModuleName(specifier.text, file, parsed.options, ts.sys, cache)
           .resolvedModule?.resolvedFileName;
 
-        if (dependency && files.includes(dependency)) dependencies.push(dependency);
+        if (dependency && files.includes(dependency)) {
+          const target = relative(root, dependency).split('/');
+
+          if (target[0] === 'apps') {
+            const app = target.slice(0, 2).join('/');
+
+            expect(
+              relative(root, file),
+              `Unexpected application import: ${specifier.text}`,
+            ).toMatch(new RegExp(`^${app}/`));
+          }
+
+          dependencies.push(dependency);
+        }
       }
 
       ts.forEachChild(node, visit);

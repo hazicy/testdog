@@ -10,11 +10,11 @@
   "scripts": {
     "test": "vitest run",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build:worker && pnpm test:ui",
-    "test:ui": "pnpm build:web && playwright test",
-    "test:mobile": "pnpm build:web && playwright test --config playwright.mobile.config.ts",
-    "dev": "pnpm --filter @testdog/web dev",
-    "build": "pnpm build:web && pnpm build:worker",
-    "start": "pnpm --filter @testdog/web start",
+    "test:ui": "pnpm build:server && pnpm build:web && playwright test",
+    "test:mobile": "pnpm build:server && pnpm build:web && playwright test --config playwright.mobile.config.ts",
+    "dev": "pnpm --parallel --filter @testdog/web --filter @testdog/server dev",
+    "build": "pnpm build:server && pnpm build:web && pnpm build:worker",
+    "start": "pnpm --parallel --filter @testdog/web --filter @testdog/server start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -23,7 +23,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "test:watch": "vitest",
-    "test:regression": "vitest run packages/server/src/testing/regression/regression.live.test.ts",
+    "test:regression": "vitest run apps/worker/src/testing/regression/regression.live.test.ts",
     "typecheck": "pnpm -r --no-sort typecheck && pnpm typecheck:repo",
     "worker": "tsx apps/worker/src/processes/worker.ts",
     "maintenance": "tsx apps/worker/src/processes/maintenance.ts",
@@ -35,7 +35,9 @@
     "worker:start": "pnpm --filter @testdog/worker start",
     "package:web": "pnpm build:web && node tools/package-deployment.mjs web",
     "package:worker": "pnpm build:worker && node tools/package-deployment.mjs worker",
-    "typecheck:repo": "tsc --noEmit -p tsconfig.json"
+    "typecheck:repo": "tsc --noEmit -p tsconfig.json",
+    "build:server": "pnpm --filter @testdog/server build",
+    "package:server": "pnpm build:server && node tools/package-deployment.mjs server"
   },
   "devDependencies": {
     "@playwright/test": "catalog:",

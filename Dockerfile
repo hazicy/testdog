@@ -5,11 +5,15 @@ WORKDIR /app
 RUN npm install --global pnpm@12.10.1
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/server/package.json ./apps/server/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY apps/worker/package.json ./apps/worker/package.json
-COPY packages/engine/package.json ./packages/engine/package.json
+COPY packages/ai/package.json ./packages/ai/package.json
 COPY packages/contracts/package.json ./packages/contracts/package.json
-COPY packages/server/package.json ./packages/server/package.json
+COPY packages/database/package.json ./packages/database/package.json
+COPY packages/drivers/package.json ./packages/drivers/package.json
+COPY packages/runtime/package.json ./packages/runtime/package.json
+COPY packages/services/package.json ./packages/services/package.json
 
 RUN pnpm install --frozen-lockfile
 

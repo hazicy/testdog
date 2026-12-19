@@ -742,7 +742,7 @@ test('canvas trials run the draft without saving and reopen an active run', asyn
         target: {
           platform: 'web',
           url: '',
-          deviceProfile: 'legacy-desktop',
+          deviceProfile: 'desktop',
           userAgent: 'Caseforge-Test/1.0',
         },
       },

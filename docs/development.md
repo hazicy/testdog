@@ -10,7 +10,7 @@
 
 ## 数据库结构修改
 
-表定义位于 `packages/server/src/db/schema.ts`，Drizzle 配置与迁移位于仓库根目录。
+表定义位于 `packages/database/src/schema.ts`，Drizzle 配置与迁移位于仓库根目录。
 
 ```bash
 pnpm db:generate
@@ -20,6 +20,6 @@ pnpm db:generate
 
 ## 功能与素材
 
-前端功能目录约定见 [功能目录](../apps/web/src/features/README.md)，组件约定见 [UI 组件](../apps/web/src/components/ui/README.md)，后端边界见 [服务端结构](../packages/server/src/README.md)。
+前端功能目录约定见 [功能目录](../apps/web/src/features/README.md)，组件约定见 [UI 组件](../apps/web/src/components/ui/README.md)，后端边界见 [服务端结构](../packages/services/src/README.md)。
 
 品牌素材在 `apps/web/public/brand`，缺省页插画在 `apps/web/public/illustrations`，浏览器图标在 `apps/web/src/app/icon.svg`。当前使用暖陶土橙侧脸猎犬标识，验证勾融入垂耳；[素材预览](../apps/web/public/brand/preview.html) 也可通过 `/brand/preview.html` 访问。

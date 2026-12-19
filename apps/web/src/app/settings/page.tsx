@@ -1,4 +1,4 @@
-import { configuredProviders } from '@/server/auth/auth';
+import { configuredProviders } from '@/backend';
 import { cookies } from 'next/headers';
 import { Settings } from '@/features/settings/components/Settings';
 
@@ -15,7 +15,7 @@ export default async function SettingsPage({
       initialTheme={theme}
       invitation={params.invite}
       teamTab={params.team === '1'}
-      providers={Object.keys(configuredProviders()) as ('google' | 'github')[]}
+      providers={await configuredProviders()}
     />
   );
 }

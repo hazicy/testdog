@@ -1,0 +1,36 @@
+{
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "name": "@testdog/server",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p ${TESTDOG_API_PORT:-3001}",
+    "build": "next build --webpack",
+    "start": "node start.mjs",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "catalog:",
+    "@testdog/ai": "workspace:*",
+    "@testdog/contracts": "workspace:*",
+    "@testdog/services": "workspace:*",
+    "better-auth": "catalog:",
+    "dotenv": "catalog:",
+    "drizzle-orm": "catalog:",
+    "next": "catalog:",
+    "playwright": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "redis": "catalog:",
+    "zod": "catalog:",
+    "@testdog/database": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

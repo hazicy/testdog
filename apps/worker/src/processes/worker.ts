@@ -1,13 +1,13 @@
 import '../environment';
-import { logger } from '@testdog/server/infrastructure/logger';
+import { logger } from '@testdog/services/infrastructure/logger';
 import { runServiceProcess } from '../serviceRuntime';
-import { taskWakeup } from '@testdog/server/scheduling/wakeup';
+import { taskWakeup } from '@testdog/services/scheduling/wakeup';
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { executeRun } from '@testdog/server/execution/executeRun';
-import { claimRun, registerResources, withLease } from '@testdog/server/scheduling/scheduler';
-import { cancelRun } from '@testdog/server/execution/cancellation';
+import { executeRun } from '#execution/executeRun';
+import { claimRun, registerResources, withLease } from '@testdog/services/scheduling/scheduler';
+import { cancelRun } from '#execution/cancellation';
 
 const configSchema = z
   .array(

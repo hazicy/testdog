@@ -323,9 +323,7 @@ export function TestEditor({
             onClick={() => setSettingsOpen(!settingsOpen)}
           >
             <Icon
-              icon={
-                platform === 'web' && webProfile === 'desktop' ? monitorIcon : smartphoneIcon
-              }
+              icon={platform === 'web' && webProfile === 'desktop' ? monitorIcon : smartphoneIcon}
               width="16"
               aria-hidden="true"
             />

@@ -1,5 +1,5 @@
 import { AuthForm } from '@/features/auth/components/AuthForm';
-import { configuredProviders } from '@/server/auth/auth';
+import { configuredProviders } from '@/backend';
 
 export default async function LoginPage({
   searchParams,
@@ -11,7 +11,7 @@ export default async function LoginPage({
   return (
     <AuthForm
       mode="login"
-      providers={Object.keys(configuredProviders()) as ('google' | 'github')[]}
+      providers={await configuredProviders()}
       callbackURL={params.callbackURL}
       oauthError={params.error}
     />

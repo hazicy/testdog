@@ -19,7 +19,7 @@ pnpm build
 pnpm test:ui
 ```
 
-类型检查由各应用和包覆盖自己的源码与同目录测试，Web 同时生成 Next.js 路由类型；根 `typecheck:repo` 只检查 `tests/` 和根配置。被导入的源码仍按需读取。涉及证据归档、数据库和构建登记的跨包集成测试位于 server；automation 的测试只依赖执行引擎和共享协议。类型检查不依赖其他包构建产物，因此使用 `--no-sort`。
+类型检查由各应用和包覆盖自己的源码与同目录测试，Web 和 Server 同时生成 Next.js 路由类型；根 `typecheck:repo` 只检查 `tests/` 和根配置。被导入的源码仍按需读取。执行与证据归档集成测试归 Worker，数据库与业务集成测试归 services。类型检查不依赖其他包构建产物，因此使用 `--no-sort`。
 
 默认测试使用隔离 PGlite 与真实 Chromium，不连接 `.env` 的远程数据库，不调用真实模型。Vitest 最多并发四个进程。`pnpm test:ui` 使用生产构建与 API mock，要求本机 3100 端口可用。浏览器组件的导入边界由 ESLint 和 `tests/architecture.test.ts` 检查。
 
@@ -30,26 +30,26 @@ UI 基础数据工厂与公共路由设置位于 `tests/ui/fixtures/`。工厂�
 真实模型开关只接受启动命令显式设置；`.env` 中的同名开关不会启用真实模型测试。以下命令分别验证完整录制/重放和只编译用例：
 
 ```bash
-RUN_WORKSPACE_LIVE_TESTS=true pnpm exec vitest run packages/server/src/runs/liveRun.integration.test.ts
-RUN_LIVE_TESTS=true pnpm exec vitest run packages/engine/src/compiler/textCompiler.integration.test.ts
+RUN_WORKSPACE_LIVE_TESTS=true pnpm exec vitest run apps/worker/src/testing/liveRun.integration.test.ts
+RUN_LIVE_TESTS=true pnpm exec vitest run packages/ai/src/compiler/textCompiler.integration.test.ts
 ```
 
 Redis 集成测试启动临时本地 Redis，使用随机端口和独立 key 前缀，不访问开发数据库：
 
 ```bash
-TESTDOG_TEST_REDIS_BINARY=/path/to/redis-server pnpm exec vitest run packages/server/src/realtime/events.integration.test.ts
+TESTDOG_TEST_REDIS_BINARY=/path/to/redis-server pnpm exec vitest run packages/services/src/realtime/events.integration.test.ts
 ```
 
 独立 PostgreSQL 调度验证只接受本地、名称以 `testdog_test_` 开头的数据库，使用临时 schema 并清理，不读取 `DATABASE_URL`。同时设置 `TESTDOG_ANDROID_SERIAL` 可验证原生健康恢复，设备必须专用于测试：
 
 ```bash
-TESTDOG_TEST_DATABASE_URL=postgresql://user@127.0.0.1:5432/testdog_test_scheduler pnpm exec vitest run packages/server/src/scheduling/scheduler.postgres.test.ts
+TESTDOG_TEST_DATABASE_URL=postgresql://user@127.0.0.1:5432/testdog_test_scheduler pnpm exec vitest run packages/services/src/scheduling/scheduler.postgres.test.ts
 ```
 
 真实设备验证使用自建测试 app。Android 需指定已启动的专用 emulator、SDK 36 和 build-tools 36.0.0，Java 路径可用 `TESTDOG_JAVA_HOME` 指定；iOS 会创建并删除独立 simulator，需要 macOS/Xcode：
 
 ```bash
-RUN_DEVICE_LIVE_TESTS=true TESTDOG_ANDROID_SERIAL=emulator-5580 ANDROID_SDK_ROOT=/path/to/android-sdk pnpm exec vitest run packages/server/src/runs/agentDevice.live.test.ts
+RUN_DEVICE_LIVE_TESTS=true TESTDOG_ANDROID_SERIAL=emulator-5580 ANDROID_SDK_ROOT=/path/to/android-sdk pnpm exec vitest run apps/worker/src/testing/agentDevice.live.test.ts
 ```
 
 浏览器工作台的 live 验收需要先启动本地服务，仍使用隔离 API fixtures：

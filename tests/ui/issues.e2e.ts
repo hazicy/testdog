@@ -23,7 +23,7 @@ const run: TestRun = {
   targetSnapshot: WebTargetSchema.parse({
     platform: 'web',
     url: 'https://example.com',
-    deviceProfile: 'legacy-desktop',
+    deviceProfile: 'desktop',
   }),
   name: '验证订单',
   goal: '订单金额为100',

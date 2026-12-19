@@ -1,7 +1,7 @@
 import '../environment';
 import { hostname } from 'node:os';
-import { recoverLocalResource } from '@testdog/server/scheduling/resourceRecovery';
-import { pool } from '@testdog/server/db';
+import { recoverLocalResource } from '@testdog/services/scheduling/resourceRecovery';
+import { pool } from '@testdog/database';
 
 const id = process.argv[2];
 

@@ -10,13 +10,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'pnpm --filter @testdog/web start',
+    command: 'pnpm start',
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: false,
     timeout: 30000,
     env: {
       HOSTNAME: '127.0.0.1',
       PORT: '3100',
+      TESTDOG_API_PORT: '3101',
+      TESTDOG_API_URL: 'http://127.0.0.1:3101',
+      TESTDOG_API_HOST: '127.0.0.1',
       TESTDOG_ALLOW_UNAUTHENTICATED: 'true',
       BETTER_AUTH_URL: 'http://127.0.0.1:3100',
       BETTER_AUTH_SECRET: 'testdog-ui-test-secret-at-least-32-characters',

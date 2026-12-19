@@ -10,9 +10,9 @@
 | 保存和试跑 | 草稿允许空分组；可执行计划必须连接到入口、有任务、无循环或条件路径逃逸；纯验证任务必须有预期；试跑不保存用例   | `@testdog/contracts/execution/plan`、`@testdog/contracts/test-cases/schemas`；`executionPlan.test.ts`、用例 API 测试和 UI 草稿试跑测试                                                     |
 | 提交和执行 | 提交冻结计划和目标；执行前解析普通输入，保留不透明密钥引用；已保存计划不重复编译；租约限制设备占用和写入权限   | `runs/submission.ts`、`execution/executeRun.ts`、`PlanRunner`、调度模块；repository、scheduler、planRunner 测试及 `execution/executeRun.test.ts` 真实 Chromium 工作流                      |
 | 重放       | 冻结动作、计划和环境；重放不重新规划；来源变化或删除不改变已提交快照；环境不兼容或操作缺失明确失败             | `replayEnvironmentSnapshot`、`recordingSteps`；repository、runtime、recordings 测试及真实 Chromium 来源删除、popup、编辑录制和断言重放测试                                                 |
-| 结束和结果 | 取消、失败码、证据完整性和未结束步骤原子保存；保留主要错误并脱敏；归档和资源清理分别有界，未确认关闭的设备隔离 | `finishRun`、`runAbort.ts`、`finalizeRuntime.ts`；repository、runtime、finalizeRuntime、原生 session/diagnostics 测试及 Chromium 取消、归档失败测试                                        |
+| 结束和结果 | 取消、失败码、证据完整性和未结束步骤原子保存；保留主要错误并脱敏；归档和资源清理分别有界，未确认关闭的设备隔离 | `finishRun`、`runAbort.ts`、`finalizeEnvironment.ts`；repository、runtime、finalizeEnvironment、原生 session/diagnostics 测试及 Chromium 取消、归档失败测试                                |
 
-上表中 automation 路径相对于 `packages/engine/src`，服务端路径相对于 `packages/server/src`，编辑逻辑相对于 `apps/web/src/features/test-cases`。接口与兼容细节见 [工作台文档](workspace.md)。
+计划执行在 `packages/runtime/src`，平台驱动在 `packages/drivers/src`，执行环境和归档在 `apps/worker/src/execution`，业务逻辑在 `packages/services/src`，编辑逻辑相对于 `apps/web/src/features/test-cases`。接口与兼容细节见 [工作台文档](workspace.md)。
 
 验证命令及默认/按需测试的启用条件统一见 [测试指南](testing.md)，数据库升级见 [部署指南](deployment.md#数据库迁移与升级)。
 

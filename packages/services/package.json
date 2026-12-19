@@ -1,0 +1,35 @@
+{
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "name": "@testdog/services",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "catalog:",
+    "@testdog/ai": "workspace:*",
+    "@testdog/contracts": "workspace:*",
+    "agent-device": "catalog:",
+    "drizzle-orm": "catalog:",
+    "nodemailer": "catalog:",
+    "pg": "catalog:",
+    "pino": "catalog:",
+    "playwright": "catalog:",
+    "redis": "catalog:",
+    "zod": "catalog:",
+    "@testdog/database": "workspace:*",
+    "@testdog/drivers": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/nodemailer": "catalog:",
+    "@types/pg": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

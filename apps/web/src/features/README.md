@@ -15,9 +15,9 @@
 
 `apps/web/src/app` 负责路由入口；`apps/web/src/components` 保留跨功能复用的基础 UI、应用外壳和共享组件。功能可以通过明确的组件路径组合其他功能，但共享组件不依赖业务功能。
 
-前后端共用的 `types.ts`、`schemas.ts`、录制解析和实时协议已迁至 `packages/contracts/src/<功能>`，通过 `@testdog/contracts/<功能>/...` 导入；功能目录保留 UI、hooks 和界面专用函数；组件和 hooks 通过 API 调用后端。通用请求、SSE 和 SWR 重试策略在 `apps/web/src/client`；API 与 worker 共用的后端业务在 `packages/server/src`，包括调用平台实现的重放适配。ESLint 禁止功能目录直接导入数据库、服务端运行时或模型实现。
+前后端共用的 `types.ts`、`schemas.ts`、录制解析和实时协议已迁至 `packages/contracts/src/<功能>`，通过 `@testdog/contracts/<功能>/...` 导入；功能目录保留 UI、hooks 和界面专用函数；组件和 hooks 通过 API 调用后端。通用请求、SSE 和 SWR 重试策略在 `apps/web/src/client`；API 与 worker 共用的后端业务在 `packages/services/src`，包括调用平台实现的重放适配。ESLint 禁止功能目录直接导入数据库、服务端运行时或模型实现。
 
-`features/workspace` 只负责列表与统计的界面组合，领域类型分别属于 `test-cases` 和 `runs`。数据库迁移测试在 `packages/server/src/db`，真实执行测试的 fixture 在 `packages/server/src/runs/fixtures`。
+`features/workspace` 只负责列表与统计的界面组合，领域类型分别属于 `test-cases` 和 `runs`。数据库迁移测试在 `packages/database/src`，真实执行测试的 fixture 在 `apps/worker/src/testing/fixtures`。
 
 运行详情通过 `useRunStudio` 和 `runStudioReducer` 按用户操作一次更新播放游标、检查步骤、选中问题、面板、布局和问题编辑状态。步骤列表、问题列表和画板共用证据查看入口，直接指定来源面板，避免先激活步骤再切回画板。拖动时间轴保留手动打开的步骤详情；恢复实时跟随会解除手动检查。数据订阅仍由 `useRunData` 管理。计划画板和录制编辑器保持动态加载，录制编辑器在首次打开后保留挂载，以保留未保存的草稿。
 

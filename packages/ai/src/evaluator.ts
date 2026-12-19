@@ -1,17 +1,6 @@
 import { z, type JSONType } from 'zod';
-import type { Observation } from '@testdog/contracts/execution/platform';
 import type { ModelClient } from '@testdog/ai/llm/contracts';
-
-export type CheckResult = { passed: boolean; evidence: string };
-
-export interface Evaluator {
-  evaluate(input: {
-    subject: Record<string, unknown>;
-    observation: Observation;
-    name: string;
-    signal: AbortSignal;
-  }): Promise<CheckResult>;
-}
+import type { Evaluator } from '@testdog/runtime/interfaces';
 
 const decisionSchema = z.strictObject({ passed: z.boolean(), evidence: z.string().trim().min(1) });
 

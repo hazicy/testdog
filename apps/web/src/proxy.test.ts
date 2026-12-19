@@ -1,15 +1,17 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 
-const authorized = vi.hoisted(() => vi.fn());
+import { proxy, config } from '@/proxy';
 
-vi.mock('@/server/shared/auth', () => ({ workspaceAuthorized: authorized }));
-import { config, proxy } from '@/proxy';
+const authorized = vi.fn();
+
+afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', authorized);
   authorized.mockReset();
-  authorized.mockResolvedValue(false);
+  authorized.mockResolvedValue(new Response(null, { status: 401 }));
 });
 
 test('allows public entry points and OAuth callbacks without a session', async () => {
@@ -26,7 +28,7 @@ test('allows public entry points and OAuth callbacks without a session', async (
   expect(authorized).not.toHaveBeenCalled();
 });
 
-test('protects pages and returns JSON 401 for APIs including evidence and realtime', async () => {
+test('protects pages and forwards APIs including evidence and realtime', async () => {
   const page = await proxy(new NextRequest('http://localhost/runs/abc?tab=logs'));
 
   expect(page.status).toBe(307);
@@ -36,13 +38,12 @@ test('protects pages and returns JSON 401 for APIs including evidence and realti
   for (const path of ['/api/runs', '/api/events', '/api/runs/abc/artifacts/def']) {
     const result = await proxy(new NextRequest('http://localhost' + path));
 
-    expect(result.status).toBe(401);
-    expect(result.headers.get('cache-control')).toBe('no-store');
+    expect(new URL(result.headers.get('x-middleware-rewrite')!).pathname).toBe(path);
   }
 });
 
 test('allows authenticated access', async () => {
-  authorized.mockResolvedValue(true);
+  authorized.mockResolvedValue(new Response());
   expect((await proxy(new NextRequest('http://localhost/cases'))).status).toBe(200);
 });
 
@@ -58,3 +59,16 @@ test.each(['/issues', '/integrations', '/settings'])(
     }
   },
 );
+
+test('forwards query parameters to the configured API origin', async () => {
+  vi.stubEnv('TESTDOG_API_URL', 'http://server:3001');
+  try {
+    const response = await proxy(new NextRequest('http://localhost/api/runs?q=a%20b&tag=x&tag=y'));
+
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      'http://server:3001/api/runs?q=a%20b&tag=x&tag=y',
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

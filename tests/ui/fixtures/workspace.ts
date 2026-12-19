@@ -22,7 +22,7 @@ export function makeCase(overrides: Partial<TestCase> = {}): TestCase {
     target: WebTargetSchema.parse({
       platform: 'web',
       url: overrides.url ?? 'https://example.com',
-      deviceProfile: 'legacy-desktop',
+      deviceProfile: 'desktop',
     }),
     ...overrides,
   };

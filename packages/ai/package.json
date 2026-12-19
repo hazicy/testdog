@@ -12,7 +12,8 @@
   "dependencies": {
     "@testdog/contracts": "workspace:*",
     "openai": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@testdog/runtime": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

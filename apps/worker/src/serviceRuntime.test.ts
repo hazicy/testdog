@@ -11,15 +11,15 @@ const services = vi.hoisted(() => ({
   closePool: vi.fn(),
 }));
 
-vi.mock('@testdog/server/db', () => ({ pool: { end: services.closePool } }));
-vi.mock('@testdog/server/infrastructure/redis', () => ({ closeRedis: services.closeRedis }));
-vi.mock('@testdog/server/scheduling/maintenance', () => ({
+vi.mock('@testdog/database', () => ({ pool: { end: services.closePool } }));
+vi.mock('@testdog/services/infrastructure/redis', () => ({ closeRedis: services.closeRedis }));
+vi.mock('@testdog/services/scheduling/maintenance', () => ({
   startLeaseMaintenance: services.maintenance,
 }));
-vi.mock('@testdog/server/integrations/dispatcher', () => ({
+vi.mock('@testdog/services/integrations/dispatcher', () => ({
   startNotificationDispatcher: services.notifications,
 }));
-vi.mock('@testdog/server/realtime/events', () => ({
+vi.mock('@testdog/services/realtime/events', () => ({
   startOutboxPublisher: services.outbox,
   stopOutboxPublisher: services.stopOutbox,
 }));

@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
-    "@better-auth/drizzle-adapter": "catalog:",
     "@codemirror/commands": "catalog:",
     "@codemirror/lang-javascript": "catalog:",
     "@codemirror/language": "catalog:",
@@ -24,34 +23,29 @@
     "@iconify/react": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
-    "@testdog/ai": "workspace:*",
     "@testdog/contracts": "workspace:*",
-    "@testdog/server": "workspace:*",
     "@xyflow/react": "catalog:",
     "better-auth": "catalog:",
     "clsx": "catalog:",
     "dockview-react": "catalog:",
     "dotenv": "catalog:",
-    "drizzle-orm": "catalog:",
     "exceljs": "^4.4.0",
     "ky": "catalog:",
     "motion": "^14.3.0",
     "next": "catalog:",
     "next-intl": "^4.14.9",
     "nuqs": "catalog:",
-    "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "redis": "catalog:",
     "swr": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@playwright/test": "catalog:"
   }
 }

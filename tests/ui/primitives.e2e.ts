@@ -285,7 +285,7 @@ test('compact panel defaults closed and Run retries the draft without saving the
   await page.route(/\/api\/runs(?:\?.*)?$/, (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { runs: [] } });
     expect(route.request().postDataJSON()).toMatchObject({
-      draft: { name: '验证首页', target: { platform: 'web', deviceProfile: 'legacy-desktop' } },
+      draft: { name: '验证首页', target: { platform: 'web', deviceProfile: 'desktop' } },
     });
     expect(route.request().headers()['idempotency-key']).toBeTruthy();
     attempts++;

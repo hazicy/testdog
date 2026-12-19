@@ -1,6 +1,6 @@
 import '../environment';
-import { registerBuild } from '@testdog/server/builds/repository';
-import { pool } from '@testdog/server/db';
+import { registerBuild } from '@testdog/services/builds/repository';
+import { pool } from '@testdog/database';
 
 const [platform, path] = process.argv.slice(2);
 

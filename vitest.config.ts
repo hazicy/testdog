@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
+        '@api': fileURLToPath(new URL('./apps/server/src', import.meta.url)),
         '@': fileURLToPath(new URL('./apps/web/src', import.meta.url)),
       },
     },

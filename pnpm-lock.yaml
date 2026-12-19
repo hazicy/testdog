@@ -362,14 +362,75 @@ importers:
         specifier: 'catalog:'
         version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6))
 
+  apps/server:
+    dependencies:
+      '@better-auth/drizzle-adapter':
+        specifier: 'catalog:'
+        version: 1.7.7(@better-auth/core@1.7.7(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.9.1)(better-call@1.4.0(zod@4.6.5))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(drizzle-orm@1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3))
+      '@testdog/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@testdog/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@testdog/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@testdog/services':
+        specifier: workspace:*
+        version: link:../../packages/services
+      better-auth:
+        specifier: 'catalog:'
+        version: 1.7.7(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.4)(drizzle-orm@1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3))(next@16.3.4(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.19.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(pg@8.23.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(vitest@5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6)))
+      dotenv:
+        specifier: 'catalog:'
+        version: 17.4.2
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3)
+      next:
+        specifier: 'catalog:'
+        version: 16.3.4(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.19.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
+      react:
+        specifier: 'catalog:'
+        version: 19.2.8
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.8(react@19.2.8)
+      redis:
+        specifier: 'catalog:'
+        version: 6.3.0(@opentelemetry/api@1.9.1)
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.8
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.2.7(@types/react@19.2.18)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6))
+
   apps/web:
     dependencies:
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.8.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@better-auth/drizzle-adapter':
-        specifier: 'catalog:'
-        version: 1.7.7(@better-auth/core@1.7.7(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.9.1)(better-call@1.4.0(zod@4.6.5))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(drizzle-orm@1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3))
       '@codemirror/commands':
         specifier: 'catalog:'
         version: 6.11.1
@@ -406,15 +467,9 @@ importers:
       '@tanstack/react-virtual':
         specifier: 'catalog:'
         version: 3.14.19(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@testdog/ai':
-        specifier: workspace:*
-        version: link:../../packages/ai
       '@testdog/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@testdog/server':
-        specifier: workspace:*
-        version: link:../../packages/server
       '@xyflow/react':
         specifier: 'catalog:'
         version: 12.12.0(@types/react-dom@19.2.7(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -430,9 +485,6 @@ importers:
       dotenv:
         specifier: 'catalog:'
         version: 17.4.2
-      drizzle-orm:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3)
       exceljs:
         specifier: ^4.4.0
         version: 4.4.0
@@ -451,18 +503,12 @@ importers:
       nuqs:
         specifier: 'catalog:'
         version: 2.10.2(next@16.3.4(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.19.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
-      playwright:
-        specifier: 'catalog:'
-        version: 1.63.0
       react:
         specifier: 'catalog:'
         version: 19.2.8
       react-dom:
         specifier: 'catalog:'
         version: 19.2.8(react@19.2.8)
-      redis:
-        specifier: 'catalog:'
-        version: 6.3.0(@opentelemetry/api@1.9.1)
       swr:
         specifier: 'catalog:'
         version: 2.5.1(react@19.2.8)
@@ -470,9 +516,9 @@ importers:
         specifier: 'catalog:'
         version: 4.4.3
     devDependencies:
-      '@electric-sql/pglite':
+      '@playwright/test':
         specifier: 'catalog:'
-        version: 0.5.8
+        version: 1.63.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -503,12 +549,18 @@ importers:
       '@testdog/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@testdog/engine':
+      '@testdog/database':
         specifier: workspace:*
-        version: link:../../packages/engine
-      '@testdog/server':
+        version: link:../../packages/database
+      '@testdog/drivers':
         specifier: workspace:*
-        version: link:../../packages/server
+        version: link:../../packages/drivers
+      '@testdog/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@testdog/services':
+        specifier: workspace:*
+        version: link:../../packages/services
       acorn:
         specifier: 'catalog:'
         version: 8.19.0
@@ -543,6 +595,9 @@ importers:
         specifier: 'catalog:'
         version: 4.4.3
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.8
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -564,6 +619,9 @@ importers:
       '@testdog/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@testdog/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       openai:
         specifier: 'catalog:'
         version: 7.10.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.21.3)(zod@4.4.3)
@@ -603,29 +661,54 @@ importers:
         specifier: 'catalog:'
         version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6))
 
-  packages/engine:
+  packages/database:
+    dependencies:
+      '@testdog/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      dotenv:
+        specifier: 'catalog:'
+        version: 17.4.2
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3)
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6))
+
+  packages/drivers:
     dependencies:
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.63.0
-      '@testdog/ai':
-        specifier: workspace:*
-        version: link:../ai
       '@testdog/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@testdog/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       agent-device:
         specifier: 'catalog:'
         version: 0.21.24
-      openai:
-        specifier: 'catalog:'
-        version: 7.10.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.21.3)(zod@4.4.3)
       playwright:
         specifier: 'catalog:'
         version: 1.63.0
-      zod:
-        specifier: 'catalog:'
-        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -637,7 +720,23 @@ importers:
         specifier: 'catalog:'
         version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6))
 
-  packages/server:
+  packages/runtime:
+    dependencies:
+      '@testdog/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.20.6))
+
+  packages/services:
     dependencies:
       '@aws-sdk/client-s3':
         specifier: 'catalog:'
@@ -648,15 +747,15 @@ importers:
       '@testdog/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@testdog/engine':
+      '@testdog/database':
         specifier: workspace:*
-        version: link:../engine
+        version: link:../database
+      '@testdog/drivers':
+        specifier: workspace:*
+        version: link:../drivers
       agent-device:
         specifier: 'catalog:'
         version: 0.21.24
-      dotenv:
-        specifier: 'catalog:'
-        version: 17.4.2
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.0)(zod@4.4.3)

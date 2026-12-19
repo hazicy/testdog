@@ -15,9 +15,9 @@
     "@aws-sdk/client-s3": "catalog:",
     "@playwright/test": "catalog:",
     "@testdog/ai": "workspace:*",
-    "@testdog/engine": "workspace:*",
+    "@testdog/runtime": "workspace:*",
     "@testdog/contracts": "workspace:*",
-    "@testdog/server": "workspace:*",
+    "@testdog/services": "workspace:*",
     "acorn": "catalog:",
     "agent-device": "catalog:",
     "dotenv": "catalog:",
@@ -28,16 +28,24 @@
     "pino": "catalog:",
     "playwright": "catalog:",
     "redis": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@testdog/drivers": "workspace:*",
+    "@testdog/database": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "esbuild": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@electric-sql/pglite": "catalog:"
   },
   "files": [
     "dist"
-  ]
+  ],
+  "imports": {
+    "#execution/environment": "./src/execution/environment/index.ts",
+    "#execution/*": "./src/execution/*.ts",
+    "#testing/*": "./src/testing/*.ts"
+  }
 }
